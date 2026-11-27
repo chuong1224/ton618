@@ -264,8 +264,13 @@ def so_vung_phu(cu, moi, con_tren_dia):
     bien_mat = sorted(t for t, n in cu.items()
                       if isinstance(n, int) and n > 0 and t not in con_tren_dia)
     return tut, bien_mat
-# Ten import KHAC ten goi pip — cho duy nhat khong suy ra duoc, nen phai chep.
-TEN_GOI_PIP = {"yaml": "PyYAML", "PIL": "pillow", "docx": "python-docx"}
+# Ten import -> ten goi PyPI DA BIET CHAC — cho duy nhat khong suy ra duoc, nen phai chep.
+# W555 (cung goc W539 ben runner vault): module KHONG co trong bang thi KHONG doan
+# "ten goi = ten module" — doan nhu vay la moi cai goi la trung ten (pptx, websocket
+# co ten goi khac han). Test dung thu vien moi thi them mot dong vao day.
+TEN_GOI_PIP = {"yaml": "PyYAML", "PIL": "pillow", "docx": "python-docx",
+               "openpyxl": "openpyxl", "pptx": "python-pptx",
+               "websocket": "websocket-client"}
 
 
 def bo_qua(res):
@@ -302,10 +307,21 @@ def phan_loai(res):
     return "PASS*" if bo_qua(res) else "PASS"
 
 
-def lenh_cai(mods):
-    """Lenh va dung interpreter DANG chay test — khong phai `python` nao khac tren may."""
-    goi = sorted({TEN_GOI_PIP.get(m, m) for m in mods if m})
-    return '"%s" -m pip install %s' % (sys.executable, " ".join(goi))
+def lenh_cai(mods, thut="   "):
+    """Lenh va dung interpreter DANG chay test — khong phai `python` nao khac tren may.
+
+    W555: chi goi co trong TEN_GOI_PIP vao lenh pip; ten la di rieng mot dong "kiem tay"
+    (dong sau mang san `thut` vi caller chi thut dong dau)."""
+    mods = {m for m in mods if m}
+    goi = sorted({TEN_GOI_PIP[m] for m in mods if m in TEN_GOI_PIP})
+    la = sorted(m for m in mods if m not in TEN_GOI_PIP)
+    dong = []
+    if goi:
+        dong.append('"%s" -m pip install %s' % (sys.executable, " ".join(goi)))
+    if la:
+        dong.append("Khong ro la goi PyPI (module noi bo, cua app khac, hoac import hong)"
+                    " — KHONG cai theo ten, kiem tay: %s" % ", ".join(la))
+    return ("\n" + thut).join(dong)
 
 
 def py_main():

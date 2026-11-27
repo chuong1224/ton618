@@ -80,6 +80,13 @@ check("C1 ten import khac ten goi pip -> lenh cai dung TEN GOI",
       and "yaml " not in lenh and "docx " not in lenh, lenh)
 check("C2 lenh va tro dung interpreter dang chay test, khong phai `python` chung chung",
       sys.executable in lenh, lenh)
+# W555 (cung goc W539): ten module KHONG chac la goi PyPI thi khong bao gio vao lenh pip —
+# doan "ten goi = ten module" la moi cai goi la trung ten. pptx/websocket khac ten goi.
+lenh_555 = SC.lenh_cai(["pptx", "websocket", "khong_he_ton_tai_w555"])
+goi_555 = lenh_555.splitlines()[0].rsplit(" install ", 1)[-1].split()
+check("C3 W555 ten la khong vao lenh pip; pptx/websocket ra dung ten goi",
+      set(goi_555) == {"python-pptx", "websocket-client"}
+      and "khong_he_ton_tai_w555" in lenh_555, lenh_555)
 
 # ---- D. Di tron duong subprocess that cua lop 3 ----
 # Khong mock: chinh doan encoding/capture nay la cho dong [SKIP] co the roi mat tren
