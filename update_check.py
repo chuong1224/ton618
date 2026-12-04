@@ -45,8 +45,8 @@ from activity_paths import (app_version, local_data_dir,   # noqa: E402
                             no_window_kwargs, parse_semver)
 from log_activity import _acquire, _release  # noqa: E402
 
-# Repo gốc — chỉ dùng khi bản cài KHÔNG phải một clone (ví dụ working tree private của
-# người bảo trì, vốn có git dir riêng và không có remote nào).
+# Repo gốc — dùng khi bản cài KHÔNG phải một clone, và khi `origin` có nhưng API không
+# đọc được (404: repo private của người bảo trì, fork đã xoá — W622, xem refresh()).
 CANONICAL_REPO = "chuong1224/ton618"
 LEGACY_REPO = "chuong1224/agents-knowledge-base"
 API = "https://api.github.com"
@@ -253,6 +253,14 @@ def refresh(force=False, here=HERE):
     if not current:
         return load_state()
     tags, err, reset = _tags(slug)
+    if err == "http_404" and slug.casefold() != CANONICAL_REPO.casefold():
+        # W622: origin tồn tại nhưng API không đọc được (repo private, API không xác
+        # thực trả 404; hoặc fork đã xoá). Bản app vẫn mang số phiên bản của kênh gốc,
+        # nên kiểm kênh gốc còn hơn báo "không xác minh được" mãi mãi. Fork public
+        # đọc được thì không bao giờ tới nhánh này.
+        tags, err, reset = _tags(CANONICAL_REPO)
+        if not err:
+            slug = CANONICAL_REPO
     if err:
         return finish({"error": err, "retry_after": reset or (now + 3600)})
 

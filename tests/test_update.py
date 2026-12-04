@@ -110,6 +110,51 @@ def _should_not_run(path):
 U._api = _should_not_run
 U.refresh()                                        # KHONG force: phai bi chan boi retry_after
 check("4 chua toi gio hen thi khong goi lai", hit["n"] == 0, hit["n"])
+
+# --- 4b (W622): origin khong doc duoc (repo private, API khong xac thuc tra 404)
+#     => kiem kenh goc CANONICAL_REPO thay vi bao loi mai mai; fork public giu kenh rieng ---
+_real_git = U._git
+
+
+def _fake_api(readable):
+    seen = []
+
+    def api(path):
+        seen.append(path)
+        slug = path.split("/repos/", 1)[1].split("/tags", 1)[0].split("/compare", 1)[0]
+        if slug not in readable:
+            return None, "http_404", 0
+        if "/compare/" in path:
+            return {"commits": []}, None, 0
+        return [{"name": "v99.0.0", "commit": {"sha": "s"}}], None, 0
+    return api, seen
+
+
+try:
+    U._git = lambda *a, **k: "https://github.com/someone/private-copy.git"
+    U.save_state({"consent": True})
+    U._api, _seen = _fake_api({U.CANONICAL_REPO})
+    st = U.refresh(force=True)
+    check("4b origin 404 => roi ve kenh goc, khong bao loi",
+          st.get("error") is None and st.get("repo") == U.CANONICAL_REPO
+          and st.get("latest") == "v99.0.0", (st, _seen))
+
+    U._git = lambda *a, **k: "https://github.com/another/fork.git"
+    U.save_state({"consent": True})
+    U._api, _seen = _fake_api({"another/fork", U.CANONICAL_REPO})
+    st = U.refresh(force=True)
+    check("4b fork doc duoc => giu kenh fork, khong hoi kenh goc",
+          st.get("repo") == "another/fork"
+          and not any(U.CANONICAL_REPO in p for p in _seen), (st, _seen))
+
+    U._git = lambda *a, **k: "https://github.com/" + U.CANONICAL_REPO + ".git"
+    U.save_state({"consent": True})
+    U._api, _seen = _fake_api(set())
+    st = U.refresh(force=True)
+    check("4b chinh kenh goc 404 => bao loi, hoi dung mot lan",
+          st.get("error") == "http_404" and len(_seen) == 1, (st, _seen))
+finally:
+    U._git = _real_git
 U._api = _real_api
 
 # --- 5: dem so ban thieu, bo qua tag khong phai semver ---
