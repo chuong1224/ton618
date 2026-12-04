@@ -317,6 +317,44 @@ def test_stale_old_names():
         IL.OLD_NAMES = saved
 
 
+def test_stale_locked_briefly():
+    """W623: Windows (Defender/indexer) giu .lnk vua ghi vai tram ms -> os.remove ra
+    PermissionError. install KHONG duoc nuot loi do roi de lai .lnk ten cu (dung chu ky
+    hai case W381 do chap chon trong selfcheck public 04/12/2026)."""
+    import threading
+    dest = os.path.join(ROOT, "stale-locked")
+    os.makedirs(dest, exist_ok=True)
+    new_name, old_name = "TON618 LOCK TEST", "KB Graph 3D LOCK TEST"
+    old_lnk = os.path.join(dest, old_name + ".lnk")
+    IL.write_shortcut(old_lnk, {"target": sys.executable,
+                                "args": '"E:\\Vault Cu\\.graph3d\\ensure_graph3d.py" --app',
+                                "workdir": ROOT, "desc": "doi truoc", "icon": ""})
+    # Khoa dat NGAY SAU lan doc .lnk (PowerShell, vai tram ms) -> trung dung luc os.remove,
+    # nhu Defender quet file vua bi doc/ghi.
+    holders = []
+    real_is_own = IL.is_own_shortcut
+
+    def is_own_then_lock(p):
+        r = real_is_own(p)
+        if p == old_lnk and not holders:
+            h = open(old_lnk, "rb")               # CRT open: khong co FILE_SHARE_DELETE
+            holders.append(h)
+            threading.Timer(0.3, h.close).start()
+        return r
+    saved = IL.OLD_NAMES
+    IL.OLD_NAMES = (old_name,)
+    IL.is_own_shortcut = is_own_then_lock
+    try:
+        res = IL.install(name=new_name, dest_dir=dest)
+        check("W623: install doi khoa tam roi van don .lnk ten cu",
+              bool(holders) and res["cleaned"] == [old_lnk] and not os.path.isfile(old_lnk), res)
+    finally:
+        for h in holders:
+            h.close()
+        IL.is_own_shortcut = real_is_own
+        IL.OLD_NAMES = saved
+
+
 def test_favicon():
     # Cua so app (--app) lay icon tu FAVICON cua trang. Chromium BO QUA favicon dang
     # data: URI -> cua so roi ve icon Edge/Chrome (bug bao 28/07). Phai la file that
@@ -502,6 +540,7 @@ if __name__ == "__main__":
     test_hidden_powershell()
     test_shortcut_roundtrip()
     test_stale_old_names()
+    test_stale_locked_briefly()
     test_favicon()
     test_refresh_shell()
     test_ensure_app()

@@ -42,7 +42,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from activity_paths import (app_version, local_data_dir,   # noqa: E402
-                            no_window_kwargs, parse_semver)
+                            no_window_kwargs, parse_semver, retry_on_lock)
 from log_activity import _acquire, _release  # noqa: E402
 
 # Repo gốc — dùng khi bản cài KHÔNG phải một clone, và khi `origin` có nhưng API không
@@ -78,7 +78,7 @@ def save_state(st):
     tmp = state_path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, state_path())
+    retry_on_lock(os.replace, tmp, state_path())   # W623: Windows giữ file vài trăm ms
 
 
 _state_mutex = threading.RLock()

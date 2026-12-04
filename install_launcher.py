@@ -32,7 +32,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from activity_paths import local_data_dir, no_window_kwargs   # noqa: E402
+from activity_paths import local_data_dir, no_window_kwargs, retry_on_lock   # noqa: E402
 
 from activity_paths import APP_NAME, APP_TITLE_ALIASES
 ENSURE = "ensure_graph3d.py"
@@ -502,7 +502,7 @@ def install(name=APP_NAME, desktop=True, start_menu=True, hotkey=None, port=8321
     cleaned = []
     for _label, p in stale_shortcuts(name, desktop, start_menu, dest_dir):
         try:
-            os.remove(p)
+            retry_on_lock(os.remove, p)            # W623: Windows giữ .lnk vừa đọc
             cleaned.append(p)
         except OSError:
             pass
@@ -522,13 +522,13 @@ def uninstall(name=APP_NAME, dest_dir=None):
             continue
         # Chỉ xoá shortcut CỦA MÌNH: trùng tên nhưng trỏ chỗ khác thì để yên.
         if is_own_shortcut(p):
-            os.remove(p)
+            retry_on_lock(os.remove, p)
             removed.append(p)
         else:
             kept.append(p)
     # W381: gỡ luôn .lnk tên cũ của đời trước (stale_shortcuts đã lọc "của mình").
     for _label, p in stale_shortcuts(name, True, True, dest_dir):
-        os.remove(p)
+        retry_on_lock(os.remove, p)
         removed.append(p)
     for icon in icon_files():                      # gồm cả tên cố định của bản cũ
         try:

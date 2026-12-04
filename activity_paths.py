@@ -316,6 +316,22 @@ def host_name():
     return (os.environ.get("COMPUTERNAME") or socket.gethostname() or "unknown").strip() or "unknown"
 
 
+def retry_on_lock(fn, *args, tries=40, delay=0.05):
+    """Gọi `fn(*args)`, thử lại khi Windows tạm khoá file (PermissionError / WinError 5).
+
+    W623: Defender hoặc trình lập chỉ mục giữ một file vừa ghi/đọc vài trăm ms; trong
+    lúc đó `os.remove`/`os.replace` báo "Access is denied". Đo thật 04/12/2026: selfcheck
+    song song đỏ ở `os.replace` của update_check và ở bước dọn `.lnk` tên cũ của
+    install_launcher. Chỉ thử lại PermissionError, tối đa ~2 giây; lỗi khác ném ngay."""
+    for attempt in range(tries):
+        try:
+            return fn(*args)
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(delay)
+
+
 def no_window_kwargs():
     """kwargs cho `subprocess` để tiến trình con KHÔNG loé cửa sổ console đen.
 

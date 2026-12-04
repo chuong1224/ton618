@@ -111,6 +111,22 @@ U._api = _should_not_run
 U.refresh()                                        # KHONG force: phai bi chan boi retry_after
 check("4 chua toi gio hen thi khong goi lai", hit["n"] == 0, hit["n"])
 
+# --- 4c (W623): Windows giu file state vai tram ms (Defender/indexer) -> os.replace ra
+#     WinError 5. Do that 04/12/2026 trong selfcheck song song; ghi consent khong duoc
+#     do loi tam thoi do (W536 da bo nuot loi ghi).
+import threading as _th
+U.save_state({"consent": True})
+_holder = open(U.state_path(), "rb")              # CRT open: khong co FILE_SHARE_DELETE
+_th.Timer(0.3, _holder.close).start()
+try:
+    U.save_state({"consent": False, "asked": True})
+    _ok_locked = U.load_state().get("asked") is True
+except OSError as _exc:
+    _ok_locked = _exc
+finally:
+    _holder.close()
+check("4c ghi state doi khoa tam cua Windows roi van ghi duoc", _ok_locked is True, _ok_locked)
+
 # --- 4b (W622): origin khong doc duoc (repo private, API khong xac thuc tra 404)
 #     => kiem kenh goc CANONICAL_REPO thay vi bao loi mai mai; fork public giu kenh rieng ---
 _real_git = U._git

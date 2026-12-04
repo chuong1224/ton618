@@ -6,9 +6,12 @@ G3D/VAULT suy tu vi tri file nay -> chay dung tren moi may, khong hardcode.
 Moi selfcheck co run-id rieng de private/public chay dong thoi khong giam len .lnk,
 log hay vault fixture cua nhau; process con ke thua run-id qua environment.
 """
-import os, tempfile
+import os, tempfile, uuid
 
-RUN_ID = os.environ.get("GRAPH3D_TEST_RUN_ID") or str(os.getpid())
+# W623: chi PID thi chua du — Windows dung lai PID, va thu muc SCRATCH khong bi don,
+# nen mot lan chay moi co the roi vao thu muc cu con file rac (do 04/12/2026: 135/417
+# thu muc con msedge.exe gia -> browser_exe do chap chon). Them phan ngau nhien.
+RUN_ID = os.environ.get("GRAPH3D_TEST_RUN_ID") or "%d-%s" % (os.getpid(), uuid.uuid4().hex[:8])
 os.environ.setdefault("GRAPH3D_TEST_RUN_ID", RUN_ID)
 SCRATCH = os.path.join(tempfile.gettempdir(), "graph3d-selfcheck", RUN_ID)
 os.makedirs(SCRATCH, exist_ok=True)
