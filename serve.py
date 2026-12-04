@@ -1033,12 +1033,20 @@ class Handler(BaseHTTPRequestHandler):
             # `update_check.refresh()` tự chặn theo consent + TTL 1 ngày + rate limit.
             # Nhờ vậy một lần F5 không thể biến thành một lần gọi ra ngoài ngoài ý muốn.
             qs = parse_qs(parsed.query)
+            refresh_failed = False
             if qs.get("refresh", ["0"])[0] == "1":
                 try:
                     update_check.refresh(here=HERE)
-                except Exception:              # noqa: BLE001 — mạng hỏng KHÔNG phải lỗi app
-                    pass
-            body = json.dumps(update_check.status(HERE), ensure_ascii=False).encode("utf-8")
+                except Exception:              # noqa: BLE001 — không báo cache là kết quả mới
+                    refresh_failed = True
+            try:
+                update_status = update_check.status(HERE)
+            except Exception:                  # noqa: BLE001 — không đọc được state
+                self._send(503, b'{"error":"status_unavailable"}')
+                return
+            if refresh_failed:
+                update_status["error"] = "status_unavailable"
+            body = json.dumps(update_status, ensure_ascii=False).encode("utf-8")
             self._send(200, body)
             return
 
@@ -1279,12 +1287,12 @@ class Handler(BaseHTTPRequestHandler):
             on = qs.get("value", ["off"])[0] == "on"
             try:
                 update_check.set_consent(on, here=HERE)
+                update_status = update_check.status(HERE)
             except Exception as exc:           # noqa: BLE001
                 self._send(500, json.dumps({"error": str(exc)},
                                            ensure_ascii=False).encode("utf-8"))
                 return
-            self._send(200, json.dumps(update_check.status(HERE),
-                                       ensure_ascii=False).encode("utf-8"))
+            self._send(200, json.dumps(update_status, ensure_ascii=False).encode("utf-8"))
             return
 
         if path == "/update-pull":

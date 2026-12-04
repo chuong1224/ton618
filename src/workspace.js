@@ -17,7 +17,7 @@ const RECENT_MAX = 100;      // cap lịch sử đọc trong storage
 const RECENT_SHOW = 8;       // số dòng hiện ở section sidebar
 export const HIST_MAX = 50;  // stack ← quay lại của MỖI tab (trước: 1 stack chung cả Reader)
 
-// tab = { note: id, hist: [id…], scroll: px } — hist/scroll chỉ sống trong phiên,
+// tab = { note: id, hist: [{ note: id, scroll: px }…], scroll: px } — hist/scroll chỉ sống trong phiên,
 // persist chỉ giữ ids + tab active (đủ để mở lại đúng workspace, không kéo rác theo).
 export const WS = { tabs: [[], []], active: [-1, -1] };
 let pins = [];               // [noteId] — ghim mới lên ĐẦU danh sách
@@ -98,7 +98,7 @@ export function wsOpen(node, opts = {}) {
       const dup = list.findIndex((x, k) => k !== WS.active[p] && x.note === node.id);
       if (dup >= 0) WS.active[p] = dup;
       else {
-        t.hist.push(t.note);
+        t.hist.push({ note: t.note, scroll: t.scroll });
         if (t.hist.length > HIST_MAX) t.hist.shift();
         t.note = node.id; t.scroll = 0;
       }
@@ -132,6 +132,7 @@ export function wsCloseTab(p, i) {
   WS.active[p] = list.length ? (i < a ? a - 1 : Math.min(a, list.length - 1)) : -1;
   let merged = false;
   if (!WS.tabs[0].length && WS.tabs[1].length) {   // pane 0 trống → pane 1 thành pane chính
+    saveScroll(1);
     WS.tabs[0] = WS.tabs[1]; WS.tabs[1] = [];
     WS.active[0] = WS.active[1]; WS.active[1] = -1;
     merged = true;
@@ -172,8 +173,9 @@ export function wsSplit(p) {
 export function wsBack(p) {
   const t = tabAt(p);
   if (!t || !t.hist.length) return;
-  t.note = t.hist.pop();
-  t.scroll = 0;
+  const previous = t.hist.pop();
+  t.note = previous.note;
+  t.scroll = previous.scroll;
   persistWS();
   renderTabbar(p);
   renderPane(p);

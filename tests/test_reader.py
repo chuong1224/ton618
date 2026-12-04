@@ -238,11 +238,109 @@ if(Object.values(out).some(v=>!v)) process.exit(1);""" % json.dumps(uri)
     except Exception:
         info = {"stdout": proc.stdout, "stderr": proc.stderr}
     check("R toan JS fit/zoom/pan chay du 6 bien", proc.returncode == 0 and len(info) == 6, info)
+    # W536: chay Reader + Workspace that; chi DOM va fetch duoc cach ly.
+    # Fetch tre/fail khong duoc bien scroll cua man loading thanh vi tri da doc.
+    workspace_path = os.path.join(G3D, "src", "workspace.js")
+    workspace_js = r"""
+const fs = require('fs'), vm = require('vm');
+const pending = []; let delayed = false;
+const mk = () => ({classList:{add(){},remove(){},toggle(){},contains(){return true;}},
+  style:{},querySelectorAll(){return [];},querySelector(){return mk();},innerHTML:'',textContent:''});
+const nodes = ['A','B','C','D'].map(id => ({id,kind:'note',name:id,stem:id,color:'',tags:[],folder:'',degree:0}));
+const bodies = [mk(), mk()];
+const panes = [0,1].map(p => {
+  const d = {};
+  for (const k of ['.tabs','.tb-plus','.rd-back','.rd-title','.rd-meta','.rd-obsidian',
+                   '.rd-pin','.rd-split','.rd-x','.rd-tags','.rd-backlinks']) d[k] = mk();
+  d['.rd-body'] = bodies[p];
+  const content = mk();
+  Object.defineProperty(content,'innerHTML',{get(){return this._html || '';},
+    set(v){this._html=v; if(v.includes('loading')) bodies[p].scrollTop=0;}});
+  d['.rd-content'] = content;
+  return {querySelector:s=>d[s]};
+});
+const elements = new Map();
+const $ = id => {if(!elements.has(id)) elements.set(id,mk()); return elements.get(id);};
+const deps = {
+  './state.js': {S:{all:{nodes,links:[]}},$,esc:x=>x,idOf:x=>x,vaultStoreGet:()=>null,vaultStoreSet(){}},
+  './i18n.js': {tr:x=>x,locale:()=> 'en'}, './graph.js':{flyTo(){}}, './effects.js':{pulses:[]},
+  './image-viewer.js':{initImageViewer(){},isImageViewerOpen(){},decorateViewerImages(){}},
+  './file-actions.js':{openFileActions(){}}, './finder.js':{openSwitcher(){}}
+};
+const response = () => ({ok:true,json:async()=>({mtime:0,text:'abc'})});
+const context=vm.createContext({console,Date,Set,Map,JSON,performance:{now:()=>0},
+  document:{querySelector:s=>panes[s.includes('"1"')?1:0]},
+  localStorage:{getItem(){return null;},setItem(){}},
+  window:{markdownit:()=>({inline:{ruler:{before(){}}},renderer:{rules:{}},render:()=>'<p>content</p>'})},
+  fetch:()=>new Promise((resolve,reject)=>{if(delayed) pending.push({resolve,reject}); else resolve(response());})});
+const wm=new vm.SourceTextModule(fs.readFileSync(process.argv[1],'utf8'),{context,identifier:'./workspace.js'});
+const rm=new vm.SourceTextModule(fs.readFileSync(process.argv[2],'utf8'),{context,identifier:'./reader.js'});
+const synthetics={};
+(async()=>{
+  await wm.link(name=>{
+    if(name==='./workspace.js') return wm;
+    if(name==='./reader.js') return rm;
+    if(!synthetics[name]) synthetics[name]=new vm.SyntheticModule(Object.keys(deps[name]),function(){
+      for(const [k,v] of Object.entries(deps[name])) this.setExport(k,v);
+    },{context});
+    return synthetics[name];
+  });
+  await wm.evaluate();
+  const ws=wm.namespace, tick=()=>new Promise(r=>setImmediate(r)), out={};
+  ws.wsOpen(nodes[0],{fly:false}); await tick(); bodies[0].scrollTop=1581;
+  ws.wsOpen(nodes[1],{fly:false}); await tick(); bodies[0].scrollTop=888;
+  ws.wsOpen(nodes[2],{fly:false}); await tick(); bodies[0].scrollTop=42;
+  delayed=true; ws.wsBack(0);
+  ws.wsOpen(nodes[3],{fly:false});
+  const saved=ws.tabAt(0).hist.at(-1).scroll;
+  pending.shift().resolve(response()); await tick(); // B tra ve muon sau khi da mo D
+  delayed=false; ws.wsBack(0); await tick();
+  out.backDangTai = saved===888 && ws.tabAt(0).note==='B' && bodies[0].scrollTop===888;
+  ws.wsBack(0); await tick();
+  out.backHaiBuoc = ws.tabAt(0).note==='A' && bodies[0].scrollTop===1581;
+
+  ws.wsOpen(nodes[1],{fly:false}); await tick(); bodies[0].scrollTop=888;
+  ws.wsOpen(nodes[0],{newTab:true,fly:false}); await tick(); bodies[0].scrollTop=333;
+  delayed=true; ws.wsSwitch(0,0); // B dang tai
+  delayed=false; ws.wsSwitch(0,1); await tick();
+  ws.wsSwitch(0,0); await tick();
+  out.doiTabDangTai = ws.tabAt(0).note==='B' && bodies[0].scrollTop===888;
+
+  ws.wsSplit(0); await tick(); // B sang pane 1, A o pane 0
+  bodies[1].scrollTop=555;
+  ws.wsOpen(nodes[2],{pane:1,fly:false}); await tick();
+  delayed=true; ws.wsBack(1); ws.wsOpen(nodes[3],{pane:1,fly:false});
+  const paneSaved=ws.tabAt(1).hist.at(-1).scroll;
+  delayed=false; ws.wsBack(1); await tick();
+  out.paneRieng = paneSaved===555 && bodies[1].scrollTop===555 && bodies[0].scrollTop===333;
+
+  ws.wsOpen(nodes[2],{pane:1,fly:false}); await tick();
+  delayed=true; ws.wsBack(1);
+  pending.at(-1).reject(new Error('offline')); await tick();
+  delayed=false; ws.wsOpen(nodes[3],{pane:1,fly:false}); await tick();
+  const failedSaved=ws.tabAt(1).hist.at(-1).scroll;
+  ws.wsBack(1); await tick();
+  out.loiTai = failedSaved===555 && ws.tabAt(1).note==='B' && bodies[1].scrollTop===555;
+  bodies[1].scrollTop=777;
+  ws.wsCloseTab(0,ws.WS.active[0]); await tick();
+  out.gopPane = ws.tabAt(0).note==='B' && bodies[0].scrollTop===777;
+  console.log(JSON.stringify(out));
+})().catch(e=>{console.error(e.stack);process.exitCode=1});
+"""
+    proc = subprocess.run([node, "--experimental-vm-modules", "--eval", workspace_js,
+                           workspace_path, READER], capture_output=True, text=True)
+    try:
+        info = json.loads((proc.stdout or "{}").strip().splitlines()[-1])
+    except Exception:
+        info = {"stdout": proc.stdout, "stderr": proc.stderr}
+    check("R W536 back giu vi tri khi tai cham, loi, doi tab va pane",
+          proc.returncode == 0 and all(info.get(k) is True for k in
+              ("backDangTai", "backHaiBuoc", "doiTabDangTai", "paneRieng", "loiTai", "gopPane")), info)
     for path in (MATH, VIEWER, READER):
         syntax = subprocess.run([node, "--check", path], capture_output=True, text=True)
         check("R JS syntax %s" % os.path.basename(path), syntax.returncode == 0, syntax.stderr)
 else:
-    print("[SKIP] R toan JS fit/zoom/pan + JS syntax — may khong co Node"
+    print("[SKIP] R toan JS fit/zoom/pan + workspace W536 + JS syntax — may khong co Node"
           " (app van chi can Python)")
 
 print("\nTONG KET:", ("FAIL %d muc" % len(fails)) if fails else "ALL PASS")

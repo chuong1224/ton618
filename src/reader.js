@@ -38,11 +38,13 @@ export function paneRefs(p) {
     pin: q('.rd-pin'), split: q('.rd-split'), x: q('.rd-x'), body: q('.rd-body'),
     tags: q('.rd-tags'), content: q('.rd-content'), backlinks: q('.rd-backlinks'),
     token: null,         // chống response fetch về trễ đè nội dung tab đã đổi
+    shownTab: null, shownNote: null, // chỉ lưu scroll của nội dung đã tải xong
   };
 }
 export function saveScroll(p) {
   const t = tabAt(p);
-  if (t && _refs[p]) t.scroll = _refs[p].body.scrollTop;
+  const R = _refs[p];
+  if (t && R && R.shownTab === t && R.shownNote === t.note) t.scroll = R.body.scrollTop;
 }
 export function syncPin(p) {
   const t = tabAt(p), R = paneRefs(p);
@@ -238,6 +240,8 @@ export async function renderPane(p, opts = {}) {
   const t = tabAt(p);
   if (!t) return;
   const R = paneRefs(p);
+  const token = R.token = {};
+  R.shownTab = null; R.shownNote = null;
   _maps = buildMaps();
   const node = _maps.allById.get(t.note);
   if (!node || node.kind !== 'note') {              // note vừa bị xoá/đổi tên khỏi vault
@@ -259,7 +263,6 @@ export async function renderPane(p, opts = {}) {
     flyTo(node, 1100);
     pulses.push({ node, t0: performance.now(), dur: 1800, color: '#ffffff', soft: true });
   }
-  const token = R.token = {};
   let d;
   try {
     const res = await fetch('/note?path=' + encodeURIComponent(node.id), { cache: 'no-store' });
@@ -282,6 +285,7 @@ export async function renderPane(p, opts = {}) {
   decorateViewerImages(R.content);
   renderBacklinks(node, R);
   R.body.scrollTop = t.scroll || 0;                 // quay lại tab = đúng chỗ đang đọc
+  R.shownTab = t; R.shownNote = node.id;
   pushRecent(node.id);                              // lịch sử đọc (giai đoạn 4)
 }
 

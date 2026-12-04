@@ -28,11 +28,14 @@ CLI: `python update_check.py` in trạng thái hiện tại (đọc cache, khôn
      `python update_check.py --check` ép kiểm ngay, bỏ qua TTL.
 """
 import argparse
+from contextlib import contextmanager
 import json
 import os
 import subprocess
 import sys
 import time
+import threading
+import uuid
 import urllib.error
 import urllib.request
 
@@ -40,6 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from activity_paths import (app_version, local_data_dir,   # noqa: E402
                             no_window_kwargs, parse_semver)
+from log_activity import _acquire, _release  # noqa: E402
 
 # Repo gốc — chỉ dùng khi bản cài KHÔNG phải một clone (ví dụ working tree private của
 # người bảo trì, vốn có git dir riêng và không có remote nào).
@@ -58,20 +62,60 @@ def load_state():
     try:
         with open(state_path(), encoding="utf-8") as f:
             st = json.load(f)
-        return st if isinstance(st, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    except FileNotFoundError:
+        return {}                             # lần đầu chưa có file là hợp lệ
+    except (OSError, ValueError) as exc:
+        raise OSError("cannot read update state") from exc
+    if not isinstance(st, dict):
+        raise OSError("invalid update state")
+    return st
 
 
 def save_state(st):
-    try:
+    # Caller production giữ khoá trong _state_transaction. Không nuốt lỗi ghi:
+    # consent chưa lưu được phải báo lỗi, không giả vờ đã đổi lựa chọn.
+    os.makedirs(local_data_dir(), exist_ok=True)
+    tmp = state_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, state_path())
+
+
+_state_mutex = threading.RLock()
+
+
+@contextmanager
+def _state_lock():
+    """Khoá ngắn cả thread lẫn process; tuyệt đối không giữ khi gọi mạng."""
+    with _state_mutex:
         os.makedirs(local_data_dir(), exist_ok=True)
-        tmp = state_path() + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(st, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, state_path())
-    except OSError:
-        pass                                   # không ghi được cache thì thôi, đừng nổ
+        with open(state_path() + ".lock", "a+") as lf:
+            if os.name == "nt":
+                if not _acquire(lf):
+                    raise OSError("cannot lock update state")
+            else:
+                # _acquire của log_activity cố ý fail-open trên POSIX để không
+                # mất log; state consent không được phép dùng chính sách đó.
+                import fcntl
+                fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                if os.name == "nt":
+                    _release(lf)
+                else:
+                    fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
+def _state_transaction(change):
+    # Một writer chỉ cập nhật state mới nhất đang nằm trên đĩa. Không bao giờ
+    # fail-open khi không lấy được khoá: consent là lựa chọn của người dùng.
+    with _state_lock():
+        st = load_state()
+        write, result = change(st)
+        if write:
+            save_state(st)
+        return result
 
 
 # ---------------------------------------------------------------- repo đang dùng
@@ -167,40 +211,58 @@ def _newer_tags(tags, local):
 
 
 def refresh(force=False, here=HERE):
-    """Đi hỏi GitHub nếu ĐẾN HẠN và ĐÃ ĐƯỢC ĐỒNG Ý. Trả state đã cập nhật.
+    """Kiểm tra khi đã đồng ý và tới hạn; không giữ khoá trong lúc hỏi mạng.
 
-    Thứ tự các cửa chặn (đúng 3 ràng buộc ở đầu file): chưa đồng ý → không hỏi · chưa
-    tới hạn → không hỏi · đang bị rate limit và chưa tới `reset` → không hỏi."""
-    st = load_state()
-    if not st.get("consent"):
-        return st
+    Token gắn với lần kiểm hiện hành. Đổi consent, cập nhật app hoặc lượt kiểm
+    mới hơn sẽ huỷ token, để phản hồi cũ không ghi đè lựa chọn/kết quả mới.
+    """
     now = time.time()
-    if not force:
-        if now - float(st.get("checked_at") or 0) < TTL:
-            return st
-        if now < float(st.get("retry_after") or 0):
-            return st
+    token = uuid.uuid4().hex
+
+    def begin(st):
+        if not st.get("consent"):
+            return False, False
+        if not force and (now - float(st.get("checked_at") or 0) < TTL
+                          or now < float(st.get("retry_after") or 0)):
+            return False, False
+        st["check_token"] = token
+        return True, True
+
+    if not _state_transaction(begin):
+        return load_state()
+
+    def finish(changes):
+        def apply(st):
+            if not st.get("consent") or st.get("check_token") != token:
+                return False, st
+            st.pop("check_token", None)
+            st.update(changes)
+            return True, st
+        return _state_transaction(apply)
 
     local = app_version(here)
     if not local:
-        st["error"] = "no_local_version"
-        save_state(st)
-        return st
+        return finish({"error": "no_local_version"})
 
     slug = repo_slug(here)
+    # repo_slug có thể chờ git; trong lúc đó người dùng có thể đã tắt.
+    # Không giữ khoá qua mạng: một thay đổi đúng lúc request bắt đầu vẫn có
+    # thể tới muộn, nhưng finish luôn chặn ghi kết quả sau khi token bị huỷ.
+    current = _state_transaction(lambda st: (False, bool(
+        st.get("consent") and st.get("check_token") == token)))
+    if not current:
+        return load_state()
     tags, err, reset = _tags(slug)
     if err:
-        st["error"] = err
-        st["retry_after"] = reset or (now + 3600)
-        save_state(st)                          # giữ nguyên kết quả cũ, chỉ ghi lỗi
-        return st
+        return finish({"error": err, "retry_after": reset or (now + 3600)})
 
     newer = _newer_tags(tags, local)
     versions = [{"tag": t, "summary": ""} for t, _ in newer]
 
-    # Tóm tắt mỗi bản = dòng đầu commit message của commit mang tag đó. Một lần
-    # /compare lấy hết, thay vì N lần /commits/{sha} — quota chỉ có 60/giờ.
-    if newer:
+    # Tránh gọi compare nếu lựa chọn đã đổi khi tags đang tải. Phản hồi đang
+    # bay không thể huỷ, nhưng kết quả cũng không được ghi sau khi token bị huỷ.
+    if newer and _state_transaction(lambda st: (False, bool(
+            st.get("consent") and st.get("check_token") == token))):
         cmp_data, cmp_err, _r = _compare(slug, local, newer[0][0])
         if not cmp_err and isinstance(cmp_data, dict):
             by_sha = {}
@@ -210,12 +272,10 @@ def refresh(force=False, here=HERE):
             for item, (_t, sha) in zip(versions, newer):
                 item["summary"] = by_sha.get(sha, "")
 
-    st.update({"repo": slug, "local": local,
-               "latest": newer[0][0] if newer else local,
-               "behind": len(newer), "versions": versions,
-               "checked_at": now, "error": None, "retry_after": 0})
-    save_state(st)
-    return st
+    return finish({"repo": slug, "local": local,
+                   "latest": newer[0][0] if newer else local,
+                   "behind": len(newer), "versions": versions,
+                   "checked_at": now, "error": None, "retry_after": 0})
 
 
 # ---------------------------------------------------------------- cập nhật tại chỗ
@@ -257,20 +317,30 @@ def pull(here=HERE):
     if r.returncode != 0:
         return {"ok": False, "reason": "pull_failed",
                 "detail": (r.stderr or r.stdout or "").strip()[:400]}
-    st = load_state()
-    st["checked_at"] = 0                       # vừa cập nhật → lượt kiểm sau tính lại từ đầu
-    save_state(st)
-    return {"ok": True, "detail": (r.stdout or "").strip()[:400]}
+    def invalidate(st):
+        st["checked_at"] = 0                   # lượt kiểm sau tính lại từ đầu
+        st.pop("check_token", None)
+        return True, None
+    result = {"ok": True, "detail": (r.stdout or "").strip()[:400]}
+    try:
+        _state_transaction(invalidate)
+    except OSError:
+        # Git đã kéo xong: không biến thành thất bại giả. UI phải báo thêm
+        # state chưa được làm mới; status cũng phát hiện badge đổi sau restart.
+        result["warning"] = "state_unavailable"
+    return result
 
 
 # ---------------------------------------------------------------- cho UI / CLI
 
 def set_consent(value, here=HERE):
-    st = load_state()
-    st["consent"] = bool(value)
-    st["asked"] = True
-    save_state(st)
-    return refresh(force=bool(value), here=here) if value else st
+    def update(st):
+        st["consent"] = bool(value)
+        st["asked"] = True
+        st.pop("check_token", None)             # huỷ kết quả đang bay, kể cả tắt rồi bật
+        return True, st
+    st = _state_transaction(update)
+    return refresh(force=True, here=here) if value else st
 
 
 _probe_cache = {"ts": 0.0, "val": None}
@@ -298,11 +368,16 @@ def status(here=HERE):
     muốn người dùng."""
     st = load_state()
     slug, can, why = _repo_probe(here)
+    local = app_version(here)
+    err = st.get("error")
+    if st.get("checked_at") and st.get("local") != local:
+        # Cache được kiểm cho badge cũ không chứng minh badge mới là mới nhất.
+        err = err or "local_version_changed"
     return {"asked": bool(st.get("asked")), "consent": bool(st.get("consent")),
-            "local": app_version(here), "latest": st.get("latest"),
+            "local": local, "latest": st.get("latest"),
             "behind": int(st.get("behind") or 0), "versions": st.get("versions") or [],
             "repo": st.get("repo") or slug,
-            "checked_at": st.get("checked_at") or 0, "error": st.get("error"),
+            "checked_at": st.get("checked_at") or 0, "error": err,
             "can_pull": can, "pull_reason": why}
 
 
@@ -328,8 +403,10 @@ def main():
         print("=> CHUA bat kiem tra ban moi (--consent on de bat)")
         return 0
     if st["error"]:
-        print("=> lan kiem gan nhat that bai: %s (giu ket qua cu)" % st["error"])
-    if st["behind"]:
+        print("=> lan kiem gan nhat that bai: %s (chua xac minh duoc)" % st["error"])
+    elif not st["checked_at"]:
+        print("=> chua kiem tra ban moi")
+    elif st["behind"]:
         print("=> dang THIEU %d ban, moi nhat %s" % (st["behind"], st["latest"]))
         for v in st["versions"]:
             print("   - %-10s %s" % (v["tag"], v.get("summary") or ""))
@@ -340,4 +417,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main() or 0)
+    try:
+        sys.exit(main() or 0)
+    except OSError as exc:
+        print("Khong doc/ghi duoc trang thai cap nhat: %s" % exc, file=sys.stderr)
+        sys.exit(1)
