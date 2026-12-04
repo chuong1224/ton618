@@ -355,6 +355,92 @@ check("I1 selfcheck that: mot bo do -> process exit 1 (khong chi chuoi TONG KET)
       i_do[0] == 1 and "TONG KET selfcheck" in i_do[1] and "FAIL 1 muc" in i_do[1],
       (i_do[0], i_do[1][-1500:]))
 
+# ---- J. W624: don thu muc tam — cau dao W47 (S1–S4) + chi CHU tao run-id moi duoc xoa ----
+# Lan chay nay (duoi selfcheck) KE THUA run-id -> khong phai chu. Ca "chu" phai di duong
+# that: mot process moi KHONG co GRAPH3D_TEST_RUN_ID, import _scratch, roi hoi.
+import _scratch as SCR
+import json as _json
+import tempfile as _tf
+import time as _time
+import uuid as _uuid
+
+_env_chu = {k: v for k, v in os.environ.items() if k != "GRAPH3D_TEST_RUN_ID"}
+_env_chu["PYTHONDONTWRITEBYTECODE"] = "1"
+
+
+def chay_chu(code):
+    """Chay `code` trong process CHU run-id moi; tra dict JSON no in ra dong cuoi.
+    Process con tu don SCRATCH cua no sau khi in, de bo nay khong de lai rac."""
+    r = subprocess.run([sys.executable, "-c", "import _scratch as S, json, os\n" + code
+                        + "\nS.cleanup_own()"],
+                       cwd=os.path.dirname(os.path.abspath(__file__)), env=_env_chu,
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    try:
+        return _json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"loi": r.stdout + r.stderr}
+
+
+chu = chay_chu("print(json.dumps({'cwd': S.own_scratch(os.getcwd()),"
+               " 'temp': S.own_scratch(__import__('tempfile').gettempdir()),"
+               " 'base': S.own_scratch(S.BASE), 'minh': S.own_scratch(S.SCRATCH),"
+               " 'con': S.own_scratch(os.path.join(S.SCRATCH, 'a', 'b')),"
+               " 'anh_em': S.own_scratch(os.path.join(S.BASE, '1-0123abcd')),"
+               " 'scratch': S.SCRATCH}))")
+check("J1 (S1) tu choi thu muc hien hanh", chu.get("cwd") is False, chu)
+check("J2 (S2) tu choi goc %TEMP% va goc graph3d-selfcheck",
+      chu.get("temp") is False and chu.get("base") is False, chu)
+check("J3 (S3) nhan SCRATCH cua chinh luot va thu muc con",
+      chu.get("minh") is True and chu.get("con") is True, chu)
+check("J4 (S4) tu choi thu muc anh em cung dang run-id", chu.get("anh_em") is False, chu)
+
+
+def chay_ke_thua(code):
+    """Nhu chay_chu, nhung process KE THUA run-id cua lan chay nay (dung vai bo con)."""
+    env = dict(_env_chu, GRAPH3D_TEST_RUN_ID=SCR.RUN_ID)
+    r = subprocess.run([sys.executable, "-c", "import _scratch as S, json, os\n" + code],
+                       cwd=os.path.dirname(os.path.abspath(__file__)), env=env,
+                       capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+    try:
+        return _json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"loi": r.stdout + r.stderr}
+
+
+con = chay_ke_thua("print(json.dumps({'own': S.own_scratch(S.SCRATCH), 'don': S.cleanup_own(),"
+                   " 'con': os.path.isdir(S.SCRATCH), 'tia': S.prune_old()}))")
+check("J5 process KE THUA run-id khong phai chu: khong duoc xoa SCRATCH cua cha",
+      con.get("own") is False and con.get("don") is False and con.get("con") is True
+      and os.path.isdir(SCR.SCRATCH), con)
+
+don = chay_chu("p = S.SCRATCH; os.makedirs(os.path.join(p, 'x'), exist_ok=True)\n"
+               "ok = S.cleanup_own()\n"
+               "print(json.dumps({'ok': ok, 'con': os.path.isdir(p)}))")
+check("J6 chu goi cleanup_own -> SCRATCH cua minh bien mat",
+      don.get("ok") is True and don.get("con") is False, don)
+
+_tag = _uuid.uuid4().hex[:8]
+_so = str(_uuid.uuid4().int % 10 ** 9)
+_cu = os.path.join(SCR.BASE, "9%s-%s" % (_so, _tag))                # dung dang, cu 2 ngay
+_moi = os.path.join(SCR.BASE, "8%s-%s" % (_so, _tag))               # dung dang, moi tao
+_la = os.path.join(SCR.BASE, "w624-giu-%s" % _tag)                  # sai dang, cu 2 ngay
+for _p in (_cu, _moi, _la):
+    os.makedirs(os.path.join(_p, "rac"), exist_ok=True)
+_hai_ngay = _time.time() - 2 * 24 * 3600
+for _p in (_cu, _la):
+    os.utime(_p, (_hai_ngay, _hai_ngay))
+try:
+    tia = chay_chu("print(json.dumps({'xoa': S.prune_old()}))")
+    check("J7 prune_old xoa thu muc run-id cu hon 24h",
+          not os.path.isdir(_cu) and os.path.basename(_cu) in (tia.get("xoa") or []), tia)
+    check("J8 prune_old giu thu muc run-id con moi (co the dang chay)", os.path.isdir(_moi), tia)
+    check("J9 prune_old giu thu muc sai dang ten du da cu", os.path.isdir(_la), tia)
+    check("J10 process ke thua run-id khong prune", con.get("tia") == [], con)
+finally:
+    for _p in (_cu, _moi, _la):                    # chi dung 3 path chinh lan nay tao
+        if os.path.isdir(_p) and os.path.dirname(_p) == SCR.BASE:
+            shutil.rmtree(_p, ignore_errors=True)
+
 print("\nTONG KET test_selfcheck: %s" % (
     ("FAIL %d: %s" % (len(fails), ", ".join(fails))) if fails else "ALL PASS"))
 sys.exit(1 if fails else 0)

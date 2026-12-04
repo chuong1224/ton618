@@ -49,7 +49,7 @@ import glob
 import json, os, re, socket, subprocess, sys, time
 
 sys.dont_write_bytecode = True   # khong sinh __pycache__ trong vault
-from _scratch import SCRATCH, G3D, VAULT
+from _scratch import SCRATCH, G3D, VAULT, cleanup_own, prune_old
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 # File CHI co trong ban private (backup git nam ngoai OneDrive — khong publish).
@@ -642,6 +642,13 @@ if __name__ == "__main__":
         for s in skips:
             print(an_toan("   - " + s))
         print("  'ALL PASS' o day nghia la phan CON LAI xanh, khong phai da do het.")
+    # W624: xanh thi don SCRATCH cua chinh lan chay (do thi giu de soi); moi lan chay don
+    # them thu muc run-id cu hon 24h. Chi lan chay CHU run-id moi lam (xem _scratch.py).
+    if ma_thoat == 0 and cleanup_own():
+        print("~ da don thu muc tam cua lan chay nay")
+    _tia = prune_old()
+    if _tia:
+        print("~ da don %d thu muc tam cu hon 24h" % len(_tia))
     # Tut vung phu CHAN nhu FAIL. Bao ma khong chan thi phien sau chi doc exit code (dung
     # cai bay W222 pass 2 da phai va: tai lieu bao "exit 0 la du") va di tiep — thanh ra
     # lai dung mot kenh im lang nua. Loi ra la `--chap-nhan "…"`, khong phai lam ngo.
