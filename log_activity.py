@@ -198,7 +198,7 @@ def _journal_append(evs):
 
 
 def normalize_note_key(rel):
-    """Chuẩn hoá khoá heat về relative path .md kiểu vault; trả None nếu không phải note.
+    r"""Chuẩn hoá khoá heat về relative path .md kiểu vault; trả None nếu không phải note.
 
     W278: 52/312 khoá trong store của một máy (và 310 dòng journal) không đi qua
     append_events — plugin Hermes v1 tự ghi nên lọt path backslash Windows
