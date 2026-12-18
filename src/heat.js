@@ -20,13 +20,23 @@ function applyHeat(h) {
   if (S.heatMode) refreshAllNodes();
 }
 export async function pollHeat() {
+  // W676: cùng nhịp 4s với /chains và cùng đọc read_all_events — không bắn chồng.
+  // Đổi scope lúc đang có lượt bay: ghi nhớ, xong lượt đó thì hỏi lại đúng scope mới.
+  if (pollHeat._busy) return;
+  pollHeat._busy = true;
+  pollHeat._again = false;
   try { const r = await fetch('/heat?scope=' + heatScope, { cache: 'no-store' }); applyHeat(await r.json()); } catch (e) {}
+  finally {
+    pollHeat._busy = false;
+    if (pollHeat._again) pollHeat();
+  }
 }
 export function setHeatScope(s) {
   heatScope = s;
   $('heat-window').classList.toggle('on', s === 'window');
   $('heat-all').classList.toggle('on', s === 'all');
-  pollHeat();
+  if (pollHeat._busy) pollHeat._again = true;   // W676: lượt đang bay mang scope cũ
+  else pollHeat();
 }
 function renderHeatStats() {
   const el = $('heat-stats'); if (!el) return;

@@ -98,6 +98,55 @@ e3 = SV.read_all_events()
 check("t4b log doi -> cache invalidate, +1 event", (e3 is not e2) and len(e3) == len(e2) + 1,
       (len(e2), len(e3)))
 
+# t4c-e: W676 - rollout Codex cua phien dang chay ghi them lien tuc nen chu ky tong
+# gan nhu luon doi; truoc W676 moi lan doi la doc lai MOI nguon tu byte 0 (~1,4 GB,
+# 12,8 giay tren may cong ty) va nhieu luong /chains cung doc song song -> server treo.
+import threading
+_parse_goc = SV._parse_activity_source
+_da_parse = []
+def _parse_dem(act, text):
+    _da_parse.append(len(text))
+    return _parse_goc(act, text)
+SV._parse_activity_source = _parse_dem
+for i in range(300):
+    LA.append_events("read", [REL])
+SV.read_all_events()                       # mồi cache sau 300 dòng
+_da_parse.clear()
+time.sleep(0.02)
+LA.append_events("edit", [REL])
+e4 = SV.read_all_events()
+dong_cuoi = len(open(LOG, encoding="utf-8").read().splitlines()[-1])
+check("t4c log dai them 1 dong -> parser chi nhan phan MOI, khong doc lai ca file",
+      sum(_da_parse) <= dong_cuoi + 2 and e4[-1].get("type") == "edit",
+      (_da_parse, dong_cuoi))
+
+# Ghi de file bang noi dung NGAN hon (rotate) -> doc lai tu dau, khong giu event cu.
+time.sleep(0.02)
+open(LOG, "w", encoding="utf-8").write(
+    json.dumps({"ts": time.time(), "type": "search", "file": REL, "agent": "T4D"}) + "\n")
+e5 = SV.read_all_events()
+check("t4d log bi ghi de ngan hon -> doc lai tu dau, khong con event cu cua log",
+      [e.get("agent") for e in e5 if not e.get("host")] == ["T4D"],
+      [(e.get("agent"), e.get("type")) for e in e5 if not e.get("host")][:5])
+
+# Nhieu luong goi cung luc sau khi cache vo -> chi MOT luong doc nguon.
+def _parse_cham(act, text):
+    _da_parse.append(len(text))
+    time.sleep(0.3)
+    return _parse_goc(act, text)
+SV._parse_activity_source = _parse_cham
+time.sleep(0.02)
+LA.append_events("read", [REL])
+_da_parse.clear()
+kq = []
+luong = [threading.Thread(target=lambda: kq.append(SV.read_all_events())) for _ in range(5)]
+for t in luong: t.start()
+for t in luong: t.join()
+check("t4e 5 luong cung goi khi cache vo -> nguon chi bi doc MOT lan, ca 5 nhan cung ket qua",
+      len(_da_parse) == 1 and len(kq) == 5 and all(k is kq[0] for k in kq),
+      (len(_da_parse), len(kq)))
+SV._parse_activity_source = _parse_goc
+
 # t5: server keep-alive - HTTP/1.1 de 3 vong poll UI tai dung ket noi; timeout phai co
 # (None = thread treo vo han cho request ke) va dai hon chu ky poll 4s (ngan hon thi
 # keep-alive vo nghia). Khong ghim con so cu the.

@@ -465,6 +465,35 @@ CHAIN_GAP = 60.0   # giây: gap <= => cùng chuỗi truy xuất; > => tách chu�
 
 _events_cache = {"sig": None, "events": []}
 _events_cache_lock = threading.Lock()
+# W676: cache RIÊNG từng nguồn {path: {"id", "size", "mtime", "end", "events"}} để chỉ
+# đọc phần mới ghi thêm. Trước W676 chữ ký tổng đổi là đọc lại MỌI nguồn từ byte 0 —
+# rollout Codex của một phiên đang chạy ghi thêm liên tục nên cache gần như không
+# trúng, mỗi lượt /chains, /heat đọc lại ~1,4 GB (đo 12,8 giây trên máy công ty,
+# 18/12/2026). UI poll 4 giây → yêu cầu chồng chất, server treo.
+_src_cache = {}
+# Chỉ MỘT luồng dựng lại tại một thời điểm: các luồng tới sau chờ rồi dùng kết quả,
+# không tự đọc lại song song (vụ treo 18/12 có >20 lượt /chains cùng đọc 1,4 GB).
+_events_build_lock = threading.Lock()
+
+
+def _src_events(act, st):
+    """Event của MỘT nguồn, đọc nối tiếp nếu file chỉ dài thêm.
+
+    Nguồn là JSONL append-only, parser xử lý từng dòng độc lập (kể cả rollout Codex),
+    nên ghép event cũ + event của phần mới bằng đúng kết quả đọc lại cả file. File co
+    lại hoặc đổi danh tính (rotate, ghi đè) → đọc lại từ đầu."""
+    ident = (st.st_dev, st.st_ino)
+    c = _src_cache.get(act)
+    if c and c["id"] == ident and c["size"] == st.st_size and c["mtime"] == st.st_mtime_ns:
+        return c["events"]
+    if c and c["id"] == ident and st.st_size >= c["end"]:
+        new, end = _read_source(act, c["end"])
+        events = c["events"] + new if new else c["events"]
+    else:
+        events, end = _read_source(act, 0)
+    _src_cache[act] = {"id": ident, "size": st.st_size, "mtime": st.st_mtime_ns,
+                       "end": end, "events": events}
+    return events
 
 
 def _event_sources():
@@ -486,40 +515,50 @@ def read_all_events():
     Dùng cho heat/chains/timeline/dashboard — UI poll 4s nên CACHE theo (mtime, size)
     từng file. Realtime /activity KHÔNG đi đường này (journal sync trễ hàng phút —
     bắn hiệu ứng live từ đó là tín hiệu giả). Caller KHÔNG được sửa list trả về."""
-    sig = []
-    for act, _h in _event_sources():
-        try:
-            st = os.stat(act)
-        except OSError:
-            continue
-        sig.append((act, st.st_mtime_ns, st.st_size))
-    sig = tuple(sig)
+    def chu_ky():
+        sig, stats = [], []
+        for act, host in _event_sources():
+            try:
+                st = os.stat(act)
+            except OSError:
+                continue
+            sig.append((act, st.st_mtime_ns, st.st_size))
+            stats.append((act, host, st))
+        return tuple(sig), stats
+
+    sig, stats = chu_ky()
     with _events_cache_lock:
         if sig == _events_cache["sig"]:
             return _events_cache["events"]
-    out, seen = [], set()
-    for act, host in _event_sources():
-        if not os.path.exists(act):
-            continue
-        try:
-            with open(act, "rb") as f:
-                data = f.read().decode("utf-8", "replace")
-        except OSError:
-            continue
-        for ev in _parse_activity_source(act, data):
-            if "ts" in ev and "file" in ev:
-                key = (ev.get("ts"), ev.get("file"), ev.get("type"), ev.get("agent"))
-                if key in seen:
-                    continue
-                seen.add(key)
-                if host:
-                    ev.setdefault("host", host)
-                out.append(ev)
-    out.sort(key=lambda e: e.get("ts", 0))
-    with _events_cache_lock:
-        _events_cache["sig"] = sig
-        _events_cache["events"] = out
-    return out
+    with _events_build_lock:
+        # Luồng khác có thể vừa dựng xong trong lúc mình chờ khoá → đo lại chữ ký.
+        sig, stats = chu_ky()
+        with _events_cache_lock:
+            if sig == _events_cache["sig"]:
+                return _events_cache["events"]
+        out, seen = [], set()
+        for act, host, st in stats:
+            try:
+                evs = _src_events(act, st)
+            except OSError:
+                continue
+            for ev in evs:
+                if "ts" in ev and "file" in ev:
+                    key = (ev.get("ts"), ev.get("file"), ev.get("type"), ev.get("agent"))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if host:
+                        ev = dict(ev, host=ev.get("host", host))
+                    out.append(ev)
+        live = {act for act, _h, _st in stats}
+        for act in [a for a in _src_cache if a not in live]:
+            del _src_cache[act]            # nguồn rời danh sách (rollout cũ quá 200 file)
+        out.sort(key=lambda e: e.get("ts", 0))
+        with _events_cache_lock:
+            _events_cache["sig"] = sig
+            _events_cache["events"] = out
+        return out
 
 
 def build_chains(events, gap=CHAIN_GAP, limit=40):

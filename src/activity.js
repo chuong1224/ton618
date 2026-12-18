@@ -112,6 +112,10 @@ const openChains = new Set();    /* key chuỗi ĐANG mở — do người dùng
 let lastChainSig = null;         /* chữ ký data+filter: trùng thì KHÔNG render lại (khỏi gập/giật) */
 function chainKey(c) { return (c.agent || '') + '|' + Math.round(c.start || 0); }
 export async function pollChains() {
+  // W676: /chains từng mất ~12s mà nhịp poll là 4s → request chồng chất, chiếm hết
+  // 6 kết nối trình duyệt tới server, mọi panel khác (cả Work Map) đứng theo.
+  if (pollChains._busy) return;
+  pollChains._busy = true;
   try {
     const r = await fetch('/chains?limit=30', { cache: 'no-store' });
     const d = await r.json();
@@ -119,6 +123,7 @@ export async function pollChains() {
     lastChains = d.chains || [];
     renderChains(lastChains);
   } catch (e) {}
+  finally { pollChains._busy = false; }
 }
 function renderChains(chains) {
   const wrap = $('chains'); if (!wrap) return;
