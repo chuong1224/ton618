@@ -584,6 +584,8 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
    VI/EN) — nên nó phải hạ xuống ngang đỉnh sidebar. Ở độ cao đó #sidebar-toggle (34px, z 21)
    rơi vào đầu hàng tab của pane trái → hàng tab chừa chỗ cho nút. */
 :root.rail-hidden #reader .pane[data-pane="0"] .tabbar { padding-left: 42px; }
+/* W707: cây đang hiện thì Reader cao hơn, nút đó rơi vào đầu .rd-head → nút ← và tiêu đề lùi vào. */
+:root:not(.rail-hidden) #reader .pane[data-pane="0"] .rd-head { padding-left: 48px; }
 /* Đang kéo tay nắm: tắt transition các phần tử bám --rail-w — không thì "dây thun" lag theo chuột */
 :root.sb-dragging #sidebar, :root.sb-dragging #sidebar-toggle,
 :root.sb-dragging #reader, :root.sb-dragging #hint { transition: none; }

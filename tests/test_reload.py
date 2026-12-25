@@ -165,6 +165,14 @@ check("11c W705 an cay: Reader va tay nam keo lui xuong duoi vault button (top >
       and all("top: var(--reader-top)" in css_block(css, s) for s in ("\n#reader ", "\n#rd-resize ")),
       reader_top)
 
+# --- 11d: W705/W707, #sidebar-toggle nam de len goc trai Reader: hang bi de phai chua du cho ---
+toggle_w = px_prop(css_block(css, "\n#sidebar-toggle "), "width")
+chua = [px_prop(css_block(css, s), "padding-left") for s in (
+    '\n:root.rail-hidden #reader .pane[data-pane="0"] .tabbar ',
+    '\n:root:not(.rail-hidden) #reader .pane[data-pane="0"] .rd-head ')]
+check("11d W705/W707 hang tab (an cay) va dau note (hien cay) chua du cho nut an/hien cay",
+      toggle_w is not None and all(c is not None and c > toggle_w for c in chua), (toggle_w, chua))
+
 # --- 12: W180 Vault Switcher nằm đúng vùng click brand + có nhãn hiện hành ---
 check("12 index.html co dung 1 nut #vault-switch", html.count('id="vault-switch"') == 1,
       html.count('id="vault-switch"'))
