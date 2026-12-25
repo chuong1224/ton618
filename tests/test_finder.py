@@ -76,7 +76,7 @@ check("F query khoang trang tra rong", SV.search_notes("   ") == [])
 # limit cat dung
 check("F limit=1 tra 1 ket qua", len(SV.search_notes("ngoai trang", limit=1)) == 1)
 
-# W173: attachment co mat trong ca hai o tim va moi loi vao deu dung mot dialog.
+# W173: attachment co mat trong Ctrl+P va moi loi vao deu dung mot dialog.
 def read_app(rel):
     with io.open(os.path.join(G3D, rel), encoding="utf-8") as f:
         return f.read()
@@ -84,7 +84,6 @@ def read_app(rel):
 finder = read_app("src/finder.js")
 reader = read_app("src/reader.js")
 graph = read_app("src/graph.js")
-ui = read_app("src/ui.js")
 main = read_app("src/main.js")
 index = read_app("index.html")
 try:
@@ -95,15 +94,15 @@ except OSError:
 check("F W173 module file-actions ton tai + POST open/reveal",
       all(tok in actions for tok in ("export function openFileActions", "method: 'POST'",
                                      "action=open", "action=reveal", "assetUrl")))
-check("F W173 Ctrl+P tim va chon attachment",
+# W701: o tim trong cot phai da bo, Ctrl+P la loi tim DUY NHAT -> phai tim tren S.all
+# (file dang an khoi graph van tim ra), khong phai S.data.
+check("F W173/W701 Ctrl+P tim attachment tren S.all va mo dialog",
       all(tok in finder for tok in ("function qsFileRow", "data-file", "openFileActions(",
-                                    "n.kind === 'file'")))
+                                    "S.all.nodes.filter(n => n.kind === 'file')")))
 check("F W173 Reader link file mo dialog chung",
       "data-file" in reader and "openFileActions(" in reader)
 check("F W173 click node file tren graph mo dialog",
       "n.kind === 'file'" in graph and "openFileActions(n)" in graph)
-check("F W173 o Tim note/file tim tren S.all va mo attachment",
-      "openFileActions(" in ui and "n.kind === 'file'" in ui and "S.all.nodes" in ui)
 check("F W173 main khoi tao + debug hook file action",
       "initFileActions()" in main and "openFileActions" in main)
 ids = ("file-act", "file-act-box", "file-act-title", "file-act-path", "file-act-open",

@@ -300,7 +300,7 @@ function readerMax(mode) {
   // --rail-w là chuỗi calc(...) nên parseFloat trực tiếp cho NaN; left đã được CSS
   // resolve thành pixel và luôn bằng 12px + rail, kể cả khi Reader đang display:none.
   const rail = Math.max(0, (parseFloat(readerStyle.left) || 12) - 12);
-  const rightGap = parseFloat(readerStyle.getPropertyValue('--reader-right-gap')) || 356;
+  const rightGap = parseFloat(readerStyle.getPropertyValue('--reader-right-gap')) || 384;
   return Math.max(READER_W_MIN[mode], Math.round(innerWidth - rail - rightGap));
 }
 function persistReaderWidths() {

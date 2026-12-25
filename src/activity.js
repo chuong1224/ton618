@@ -8,6 +8,14 @@ import { refreshData, chip } from './ui.js';
 /* ---------- agent activity ---------- */
 let activityCursors = null; /* null = lần poll đầu replay tail; sau đó = {path: offset} per-nguồn — opaque, server cấp */
 let serverBoot = null;      /* boot_id server gửi về — đổi = server vừa restart */
+/* W701: chấm trên nút Agent = agent VỪA đụng tới vault (30 giây gần nhất). Trước đây chấm
+   chỉ báo "còn nối được server" nên lúc nào cũng sáng — đứng trên nút thì gây hiểu nhầm. */
+let liveTimer = 0;
+function markAgentLive() {
+  $('agent-dot').classList.add('live');
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => $('agent-dot').classList.remove('live'), 30000);
+}
 export async function pollActivity() {
   if (pollActivity._busy) return;   // fetch chậm hơn nhịp 800ms → không bắn chồng (2 request cùng cursor = event nhân đôi)
   pollActivity._busy = true;
@@ -28,15 +36,14 @@ export async function pollActivity() {
          ghim, bộ lọc và vị trí camera của người dùng ngay giữa chừng. */
       const rb = $('reload-b');
       if (rb) { rb.classList.add('hot'); rb.title = tr('reload.tip.new'); }
-      $('agent-dot').classList.add('live');
       return;
     }
     serverBoot = data.boot_id || serverBoot;
     activityCursors = (data.cursor && typeof data.cursor === 'object') ? data.cursor : {};
     /* Server ép replay (nguồn rotate / mồi lại cursor) -> hiện feed nhưng KHÔNG bắn lại hiệu ứng */
     const srvReplay = replay || !!data.replay;
-    $('agent-dot').classList.add('live');
     if (data.events && data.events.length) {
+      if (!srvReplay) markAgentLive();
       const ags = new Set(knownAgents);
       data.events.forEach(ev => { if (ev.agent) ags.add(ev.agent); });
       if (ags.size !== knownAgents.length) buildAgentLegend([...ags]);
@@ -47,7 +54,7 @@ export async function pollActivity() {
       addFeedEvent(ev, node);
       if (node && !srvReplay && agentVisible(ev.agent)) agentFlow(ev.agent, node, ev.type, false, ev);
     });
-  } catch (e) { $('agent-dot').classList.remove('live'); }
+  } catch (e) {}
   finally { pollActivity._busy = false; }
 }
 export function addFeedEvent(ev, node) {

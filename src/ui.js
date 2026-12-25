@@ -1,6 +1,6 @@
-/* ui.js — panel điều khiển: chip/lọc, section gập/mở + persist, demo hiệu ứng,
+/* ui.js — dải 4 nút + bảng điều khiển: chip/lọc, section gập/mở + persist, demo hiệu ứng,
    refreshData khi vault đổi. (Card thông tin cũ đã thay bằng reader.js — giai đoạn 1.) */
-import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, deAccent, GROUP_ORDER,
+import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
 import { applyFilters, refreshAllNodes, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder } from './graph.js';
@@ -10,8 +10,7 @@ import { pollChains, addFeedEvent } from './activity.js';
 import { pollHeat, setHeatScope } from './heat.js';
 import { pollInsight } from './insight.js';
 import { pollIntegrity } from './integrity.js';
-import { openReader } from './reader.js';
-import { openFileActions } from './file-actions.js';
+import { pollWorkCount } from './work.js';
 import { buildTree } from './finder.js';
 
 const EXT_ON_STORAGE_KEY = 'kbgraph3d.extOn.v1';
@@ -96,62 +95,101 @@ export function restoreFolderFromStorage() {
   } catch (e) {}
 }
 
-/* ---------- Ư2.1: section panel gập/mở được + nhớ trạng thái ----------
-   Panel từ "trang settings dài" thành dashboard: mặc định chỉ mở Tìm note + phần SỐNG
-   (Chuỗi truy xuất, Hoạt động Agent), settings gập lại; trạng thái nhớ per-user
-   (cùng pattern extOn). Header gắn handler 1 LẦN trong boot — không đi qua buildUI()
-   nên không dính gotcha chồng listener P0.3. */
-const SECT_OPEN_STORAGE_KEY = 'kbgraph3d.sectOpen.v1';
-const SECT_DEFAULT_OPEN = ['search', 'chains', 'agent', 'cockpit', 'work', 'insight'];
-// Section sinh sau khi người dùng đã có sectOpen trong localStorage sẽ bị gập oan
-// (bản lưu cũ không biết nó). Mở đúng MỘT lần rồi đánh dấu đã giới thiệu — sau đó
-// tôn trọng lựa chọn của người dùng, kể cả khi họ gập lại.
-const SECT_INTRO = ['work', 'insight'];
-const SECT_INTRO_KEY = 'kbgraph3d.sectIntro.v1';
-let sectOpenSet = new Set(SECT_DEFAULT_OPEN);
-export function sectOpen(id) { return sectOpenSet.has(id); }
-function saveSectOpen() {
-  try { localStorage.setItem(SECT_OPEN_STORAGE_KEY, JSON.stringify([...sectOpenSet])); } catch (e) {}
+/* ---------- W701: dải 4 nút + bảng ----------
+   Cột phải cố định đã bỏ: 4 nút (#rail) mỗi nút mở một nhóm section trong CÙNG một
+   #panel (`data-tab` trên nút và trên .sect phải khớp nhau). Bảng luôn ĐÓNG khi mở app —
+   cố ý không nhớ, để màn hình đầu tiên là bản đồ. Handler gắn 1 LẦN trong boot, không
+   đi qua buildUI() nên không dính gotcha chồng listener P0.3.
+   Trạng thái gập lưu phía ĐÓNG: section thêm sau này tự mở, không bị gập oan. */
+const SECT_CLOSED_STORAGE_KEY = 'kbgraph3d.sectClosed.v1';
+let sectClosedSet = new Set(['heat', 'filteradv']);
+const sectEl = id => document.querySelector(`#panel .sect[data-sect="${id}"]`);
+/* Section đang THẬT SỰ nhìn thấy — các vòng poll dựa vào đây để nghỉ khi không ai xem. */
+export function sectVisible(id) {
+  const el = sectEl(id);
+  return !!el && !$('panel').classList.contains('hidden') && !el.hidden && !el.classList.contains('closed');
 }
-function restoreSectOpen() {
-  try {
-    const raw = localStorage.getItem(SECT_OPEN_STORAGE_KEY);
-    if (!raw) return;
-    const arr = JSON.parse(raw);
-    if (Array.isArray(arr)) sectOpenSet = new Set(arr.filter(x => typeof x === 'string'));
-  } catch (e) {}
-  try {
-    const seen = new Set(JSON.parse(localStorage.getItem(SECT_INTRO_KEY) || '[]'));
-    const fresh = SECT_INTRO.filter(id => !seen.has(id));
-    if (fresh.length) {
-      fresh.forEach(id => { sectOpenSet.add(id); seen.add(id); });
-      localStorage.setItem(SECT_INTRO_KEY, JSON.stringify([...seen]));
-    }
-  } catch (e) {}
+const SECT_REFRESH = {
+  chains: pollChains,
+  heat: pollHeat,
+  work: pollWorkCount,
+  insight: () => { pollInsight(); pollIntegrity(); },   // 🩺 không poll nền: mở ra là đo
+};
+function refreshSect(id) { if (SECT_REFRESH[id] && sectVisible(id)) SECT_REFRESH[id](); }
+const railButtons = () => [...document.querySelectorAll('#rail .rail-b')];
+/* tab = null → đóng bảng. */
+export function openPanelTab(tab) {
+  const panel = $('panel'), sects = [...panel.querySelectorAll('.sect')];
+  if (!tab && panel.contains(document.activeElement)) {
+    const cur = railButtons().find(b => b.getAttribute('aria-expanded') === 'true');
+    if (cur) cur.focus();                       // bảng ẩn thì focus không được rơi mất
+  }
+  panel.classList.toggle('hidden', !tab);
+  railButtons().forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.setAttribute('aria-expanded', String(on));
+    if (on) $('panel-title').textContent = b.title;
+  });
+  if (!tab) return;                             // giữ nguyên nội dung trong lúc bảng mờ đi
+  sects.forEach(el => { el.hidden = el.dataset.tab !== tab; });
+  $('panel-body').scrollTop = 0;
+  sects.forEach(el => refreshSect(el.dataset.sect));
 }
-export function initSections() {
-  restoreSectOpen();
+export function initPanel() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SECT_CLOSED_STORAGE_KEY));
+    if (Array.isArray(arr)) sectClosedSet = new Set(arr.filter(x => typeof x === 'string'));
+  } catch (e) {}
   document.querySelectorAll('#panel .sect[data-sect]').forEach(el => {
     const id = el.dataset.sect;
-    el.classList.toggle('closed', !sectOpenSet.has(id));
+    el.classList.toggle('closed', sectClosedSet.has(id));
     const h = el.querySelector('h2');
-    if (!h) return;
     h.onclick = ev => {
-      if (ev.target.closest('.mini')) return;        // nút trong header (Tất cả/Ẩn hết/↻) không toggle
+      if (ev.target.closest('.mini')) return;        // nút trong header (↻) không toggle
       const open = !el.classList.toggle('closed');
       h.setAttribute('aria-expanded', String(open));
-      if (open) sectOpenSet.add(id); else sectOpenSet.delete(id);
-      saveSectOpen();
-      if (open && id === 'chains') pollChains();     // mở lại → dữ liệu tươi ngay (poll nền nghỉ lúc gập)
-      if (open && id === 'heat') pollHeat();
-      if (open && id === 'insight') { pollInsight(); pollIntegrity(); }  // 🩺 không poll nền: mở section là đo
+      if (open) sectClosedSet.delete(id); else sectClosedSet.add(id);
+      try { localStorage.setItem(SECT_CLOSED_STORAGE_KEY, JSON.stringify([...sectClosedSet])); } catch (e) {}
+      if (open) refreshSect(id);
     };
     // Ư5.2: header gập/mở dùng được bằng phím như click
     h.setAttribute('role', 'button');
     h.setAttribute('tabindex', '0');
     h.setAttribute('aria-expanded', String(!el.classList.contains('closed')));
-    h.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); h.click(); } };
+    h.onkeydown = ev => { if (ev.target === h && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); h.click(); } };
   });
+  railButtons().forEach(b => {
+    b.onclick = () => openPanelTab(b.getAttribute('aria-expanded') === 'true' ? null : b.dataset.tab);
+  });
+  $('panel-x').onclick = () => openPanelTab(null);
+  // Esc chỉ đóng bảng khi focus đang ở bảng/dải nút. Overlay bắt Esc ở capture nên vẫn
+  // được ưu tiên; stopPropagation để Reader không đóng theo cùng một lần bấm.
+  [$('panel'), $('rail')].forEach(box => box.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || $('panel').classList.contains('hidden')) return;
+    ev.stopPropagation();
+    openPanelTab(null);
+  }));
+}
+
+/* Nhãn "đang lọc" nổi trên bản đồ: bảng lọc đóng rồi vẫn thấy đang lọc gì và có lối ra.
+   Bấm nhãn = bấm đúng chip tương ứng, để chỉ có một đường đổi trạng thái lọc. */
+function syncMapbar() {
+  const bar = $('mapbar'); bar.innerHTML = '';
+  const add = (text, clear) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mapbar-b';
+    b.title = tr('mapbar.clear');
+    b.setAttribute('aria-label', `${text} — ${tr('mapbar.clear')}`);
+    b.textContent = `${text}  ✕`;
+    b.onclick = clear;
+    bar.appendChild(b);
+  };
+  const byData = (box, key, val) => [...$(box).children].find(c => c.dataset[key] === val);
+  if (S.selectedFolder) add('📁 ' + tr('mapbar.folder', { name: S.selectedFolder === ROOT_FOLDER ? tr('filter.folders.root') : S.selectedFolder }),
+    () => byData('folderchips', 'folder', '').click());
+  if (S.selectedGroup) add('🎨 ' + tr('mapbar.group', { name: S.selectedGroup }),
+    () => byData('legend', 'group', S.selectedGroup).click());
 }
 
 /* ---------- demo ---------- */
@@ -242,6 +280,7 @@ function buildFolderChips() {
     S.selectedFolder = f;
     saveFolderToStorage();
     sync();
+    syncMapbar();
     applyFolder();
   };
   if (counts.length) {
@@ -276,6 +315,7 @@ export function buildUI() {
       S.selectedGroup = S.selectedGroup === g ? null : g;
       saveGroupToStorage();
       syncLegend();
+      syncMapbar();
       refreshAllNodes();
       updateStats();       // lọc nhóm màu cũng phải nhảy số "hiện/tổng" như lọc tag/đuôi
     });
@@ -285,6 +325,7 @@ export function buildUI() {
   syncLegend();
 
   buildFolderChips();
+  syncMapbar();
   buildTagChips();
   buildExtChips();
   buildTree();     // cây vault (Finder) — rebuild cùng nhịp refreshData khi vault đổi
@@ -299,34 +340,6 @@ export function buildUI() {
   };
   $('ext-all').onclick = () => { S.all.nodes.filter(n => n.kind === 'file').forEach(n => extOn.add(n.ext)); saveExtOnToStorage(); buildExtChips(); applyFilters(); };
   $('ext-none').onclick = () => { extOn.clear(); saveExtOnToStorage(); buildExtChips(); applyFilters(); };
-
-  const dl = $('notes-dl'); dl.innerHTML = '';
-  S.all.nodes.filter(n => n.kind === 'note' || n.kind === 'file').forEach(n => {
-    const o = document.createElement('option');
-    o.value = n.kind === 'file' ? n.name : n.stem;
-    o.label = n.id;
-    dl.appendChild(o);
-  });
-  const openSearchResult = () => { // gán đè bên dưới — buildUI() chạy lại không được chồng listener
-    const miss = $('search-miss');
-    miss.classList.remove('show');
-    const qRaw = $('search').value.trim();
-    if (!qRaw) return;
-    const q = deAccent(qRaw);                    // Ư3.2: khớp không cần gõ dấu
-    const pool = S.all.nodes.filter(n => n.kind === 'note' || n.kind === 'file');
-    const searchable = n => deAccent([n.stem || '', n.name || '', n.id || '', n.ext || ''].join(' '));
-    const node = pool.find(n => deAccent(n.kind === 'file' ? n.name : n.stem) === q) ||
-      pool.find(n => searchable(n).includes(q));
-    if (node && node.kind === 'file') openFileActions(node);
-    else if (node) { pulses.push({ node, t0: performance.now(), dur: 2600, color: '#ffffff' }); openReader(node); }
-    else miss.classList.add('show');             // Ư3.2: không match phải NÓI, không im lặng
-  };
-  $('search').onchange = openSearchResult;
-  $('search').oninput = () => $('search-miss').classList.remove('show');
-  $('search').onkeydown = ev => {
-    if (ev.key === 'Enter') { ev.preventDefault(); openSearchResult(); }
-    else if (ev.key === 'Escape') { $('search').value = ''; $('search-miss').classList.remove('show'); }
-  };
 
   const sw = (id, fn) => {
     const el = $(id);
@@ -377,10 +390,6 @@ export function buildUI() {
     let k = 0;
     S.all.nodes.forEach(n => { if (n.fx != null || n.fy != null || n.fz != null) { n.fx = n.fy = n.fz = null; k++; } });
     if (k) S.Graph.d3ReheatSimulation();
-  };
-  $('panel-toggle').onclick = () => {
-    const hidden = $('panel').classList.toggle('hidden');
-    if (!hidden) { pollChains(); pollHeat(); }   // mở lại panel → dữ liệu tươi ngay (poll nền đã nghỉ lúc ẩn)
   };
 }
 

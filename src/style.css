@@ -103,28 +103,56 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   0%, 100% { box-shadow: 0 0 0 rgba(4,217,255,0); }
   50%      { box-shadow: 0 0 9px rgba(4,217,255,.55); } }
 
-/* ---------- panel phải ---------- */
-#panel { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 320px; z-index: 20;
+/* ---------- W701: dải 4 nút mép phải + bảng mở theo nút ----------
+   Dải nút chiếm 50px mép phải; bảng (#panel) nổi ngay bên trái dải, cao theo nội dung.
+   Reader chừa 72px khi bảng đóng, 384px khi bảng mở (biến --reader-right-gap). */
+#rail { position: absolute; top: 12px; right: 12px; z-index: 23; display: flex; flex-direction: column; gap: 6px; }
+.rail-b { position: relative; width: 38px; height: 38px; padding: 0; display: grid; place-items: center;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  cursor: pointer; backdrop-filter: blur(8px); transition: color .15s, border-color .15s, box-shadow .15s; }
+.rail-b svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; }
+.rail-b:hover { color: var(--text); border-color: var(--faint); }
+.rail-b[aria-expanded="true"] { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 12px rgba(4,217,255,.35); }
+.rail-b:focus-visible, .mapbar-b:focus-visible, #panel-x:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+#panel { position: absolute; top: 12px; right: 58px; width: 300px; max-height: calc(100% - 24px); z-index: 22;   /* trên #sidebar-toggle (21): màn hẹp bảng phủ tới đó */
   background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
   backdrop-filter: blur(10px); display: flex; flex-direction: column; overflow: hidden;
   box-shadow: 0 0 30px rgba(4,217,255,.10), inset 0 0 40px rgba(177,74,237,.04);
-  transition: transform .25s ease; }
-#panel.hidden { transform: translateX(320px); }
-#panel-toggle { position: absolute; top: 18px; right: 320px; z-index: 21; width: 34px; height: 34px;
-  border-radius: 9px; border: 1px solid var(--border); background: var(--panel); color: var(--cyan);
-  cursor: pointer; font-size: 15px; backdrop-filter: blur(8px); transition: right .25s ease; }
-#panel.hidden + #panel-toggle { right: 14px; }
-#panel-toggle:hover { border-color: var(--cyan); box-shadow: 0 0 12px rgba(4,217,255,.35); }
+  transition: opacity .16s ease, transform .16s ease, visibility .16s; }
+/* visibility: bảng đóng phải rời khỏi thứ tự Tab, không chỉ mờ đi */
+#panel.hidden { opacity: 0; visibility: hidden; transform: translateX(10px); }
+#panel-head { flex: none; display: flex; align-items: center; padding: 9px 8px 9px 14px;
+  border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text); }
+#panel-x { margin-left: auto; padding: 3px 7px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--faint); font: inherit; font-size: 13px; cursor: pointer; }
+#panel-x:hover { color: var(--text); }
+/* Nhãn đang lọc: nằm DƯỚI Reader (z 15) — Reader che bản đồ tới đó thì nhãn cũng nhường */
+#mapbar { position: absolute; top: 14px; right: 62px; z-index: 10; display: flex; flex-wrap: wrap;
+  justify-content: flex-end; gap: 6px; transition: right .16s ease; }
+#panel:not(.hidden) ~ #mapbar { right: 370px; }
+.mapbar-b { padding: 6px 11px; border-radius: 9px; border: 1px solid var(--cyan); background: var(--panel);
+  color: var(--cyan); font: inherit; font-size: 12px; white-space: pre; cursor: pointer; backdrop-filter: blur(8px); }
+.mapbar-b:hover { box-shadow: 0 0 12px rgba(4,217,255,.35); }
+/* Số note/liên kết: góc dưới phải, dừng trước cụm nút bố cục nổi đáy giữa */
+#stats { position: absolute; right: 12px; bottom: 12px; max-width: calc(50vw - 150px); z-index: 10;
+  justify-content: flex-end; gap: 4px 10px; padding: 6px 10px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--border); font-size: 11px; backdrop-filter: blur(8px); }
+#stats b { font-size: 12.5px; }
+@media (max-width: 1300px) { #stats > span:last-child { display: none; } }  /* giờ quét: chỉ hiện khi đủ một dòng */
 
-/* W65/W180: dưới 701px, panel phải bắt đầu sau TOÀN BỘ dòng brand. Vault button
+/* W65/W180: dưới 701px, mọi thứ mép phải bắt đầu sau TOÀN BỘ dòng brand. Vault button
    làm dòng dưới cao tới ~64.2px, nên chừa tới 68px; chỉ nâng z-index sẽ trả click
-   nhưng vẫn để chữ đè nội dung panel. Toggle giữ khe 6px. */
+   nhưng vẫn để chữ đè lên nhau. */
 @media (max-width: 700px) {
-  #panel { top: 68px; }
-  #panel-toggle { top: 74px; }
+  #rail { top: 68px; }
+  #panel { top: 68px; max-height: calc(100% - 80px); width: min(300px, calc(100vw - 70px)); }
+  #mapbar { top: 70px; }
+  #panel:not(.hidden) ~ #mapbar { display: none; }   /* hết chỗ cạnh bảng; đóng bảng là nhãn hiện lại */
+  #stats { display: none; }
 }
 
-#panel-body { flex: 1; overflow-y: auto; }
+#panel-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 #panel-body::-webkit-scrollbar { width: 6px; }
 #panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
@@ -145,21 +173,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* Cần #panel để thắng specificity của con khai display theo ID (#chains/#feed/#heat-top/#agent-legend
    đều là ID (1,0,0) > rule class (0,2,1)) — thiếu thì 3 section đó chỉ "gập một phần" */
 #panel .sect.closed > *:not(h2) { display: none; }
-/* Ư2.2: sub-header trong section gộp "Lọc hiển thị" — như h2 nhưng nhỏ hơn, không chevron/không click */
+/* Ư2.2: sub-header trong section lọc nâng cao — như h2 nhưng nhỏ hơn, không chevron/không click */
 .sect h3 { margin: 10px 0 6px; font-size: 10px; letter-spacing: 1.8px; color: var(--faint);
   text-transform: uppercase; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .sect h2 + h3 { margin-top: 0; }
 .sect h3 .mini { margin-left: auto; display: flex; gap: 4px; }
-#panel-body > .sect:last-child { border-bottom: none; }  /* section cuối theo DOM, không hardcode inline */
 .stats { display: flex; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .stats b { color: var(--cyan); font-size: 15px; font-weight: 700; }
 .stats b i { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--faint); }  /* Ư2.3: phần "/tổng" khi có lọc */
-
-#search { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
-  background: var(--bg2); color: var(--text); outline: none; font-size: 13px; }
-#search:focus { border-color: var(--magenta); box-shadow: 0 0 10px rgba(255,46,151,.3); }
-#search-miss { display: none; color: var(--orange); font-size: 11px; margin-top: 6px; }  /* Ư3.2: hết thất bại trong im lặng */
-#search-miss.show { display: block; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3.5px 9px; border-radius: 20px;
@@ -195,8 +216,9 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
 .btn.demo:hover { border-color: var(--yellow); box-shadow: 0 0 10px rgba(249,248,113,.3); }
 .btn:disabled { opacity: .45; cursor: default; }
 
-#agent-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
-#agent-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+/* Chấm trên nút Agent: agent vừa đụng tới vault trong 30 giây — thấy được cả lúc bảng đóng */
+#agent-dot { display: none; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; }
+#agent-dot.live { display: block; background: var(--green); box-shadow: 0 0 8px var(--green); }
 #feed { max-height: 190px; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column;
   gap: 4px; padding-right: 2px; }
 #feed::-webkit-scrollbar { width: 5px; } #feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
@@ -336,10 +358,10 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
 /* Reader LUÔN nằm CẠNH sidebar (chốt 14/07 — cây giữ mở trong lúc đọc,
    như Obsidian): không phủ lên nữa; màn hẹp thì Reader TỰ THU HẸP theo chỗ còn lại.
    Bề rộng 1/split là hai preference kéo được; CSS vẫn clamp vào viewport.
-   Khi panel phải ẩn, Reader được tận dụng khoảng trống nhưng chừa nút ☰. */
+   Khi bảng bên phải đóng, Reader được tận dụng khoảng trống nhưng chừa dải 4 nút. */
 :root { --reader-w: 520px; --reader-split-w: 1046px; --reader-handle-gap: 2px; }
 #reader { position: absolute; top: 12px; left: calc(12px + var(--rail-w)); bottom: 12px; z-index: 15;
-  --reader-right-gap: 356px;
+  --reader-right-gap: 384px;
   width: clamp(300px, var(--reader-w), calc(100vw - var(--rail-w) - var(--reader-right-gap)));
   background: var(--panel); border: 1px solid var(--border);
   border-radius: 14px; backdrop-filter: blur(10px); display: none;
@@ -353,7 +375,7 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
 #reader:not(.split) .pane[data-pane="1"] { display: none; }
 #reader .pane + .pane { border-left: 1px solid var(--border); }
 #rd-resize { position: absolute; top: 12px; bottom: 12px; width: 7px;
-  --rd-pref: var(--reader-w); --rd-min: 300px; --rd-right-gap: 356px;
+  --rd-pref: var(--reader-w); --rd-min: 300px; --rd-right-gap: 384px;
   left: calc(12px + var(--rail-w) + clamp(var(--rd-min), var(--rd-pref), calc(100vw - var(--rail-w) - var(--rd-right-gap))) + var(--reader-handle-gap));
   display: none; cursor: col-resize; touch-action: none; z-index: 16; transition: left .25s ease; }
 #reader.show + #rd-resize { display: block; }
@@ -680,12 +702,13 @@ select#ck-day { background: var(--bg2); color: var(--text); border: 1px solid va
   border-radius: 7px; padding: 3px 6px; font-size: 11.5px; outline: none; }
 select#ck-day:focus { border-color: var(--cyan); }
 /* thanh tua mở = #hint + #layout-fab nhường dải đáy (bài học 13/07: hint đè cụm nút) */
-:root.tl-open #hint, :root.tl-open #layout-fab { display: none; }
-#timeline { position: absolute; left: calc(16px + var(--rail-w)); right: 348px; bottom: 10px;
+:root.tl-open #hint, :root.tl-open #layout-fab, :root.tl-open #stats { display: none; }
+#timeline { position: absolute; left: calc(16px + var(--rail-w)); right: 62px; bottom: 10px;
   z-index: 18; display: none; flex-direction: column; gap: 5px; padding: 8px 12px 10px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   backdrop-filter: blur(10px); box-shadow: 0 0 24px rgba(4,217,255,.10); transition: left .25s ease; }
 #timeline.show { display: flex; }
+#panel:not(.hidden) ~ #timeline { right: 370px; }
 #tl-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
 #tl-play, #tl-speed { flex: none; height: 24px; border-radius: 7px; border: 1px solid var(--border);
   background: var(--bg2); cursor: pointer; font-size: 11px; line-height: 1; }
@@ -946,7 +969,8 @@ select#ck-day:focus { border-color: var(--cyan); }
    onboarding vẫn giữ nguyên. Class được onboarding.js đồng bộ từ S.all.meta.notes. */
 :root.vault-empty { --rail-w: 0px; }
 :root.vault-empty #sidebar, :root.vault-empty #sidebar-toggle,
-:root.vault-empty #panel, :root.vault-empty #panel-toggle,
+:root.vault-empty #panel, :root.vault-empty #rail,
+:root.vault-empty #mapbar, :root.vault-empty #stats,
 :root.vault-empty #reader, :root.vault-empty #hint,
 :root.vault-empty #layout-fab { display: none; }
 #onb { position: absolute; inset: 0; z-index: 42; display: none; background: rgba(8,6,16,.72); }

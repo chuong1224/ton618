@@ -8,8 +8,8 @@ import { fxLoop, scheduleAmbient, agentTrails, agentFlow, replayFlow,
          updateTrails, updateWarps, spawnWarp, warps } from './effects.js';
 import { pollActivity, pollChains } from './activity.js';
 import { pollHeat } from './heat.js';
-import { buildUI, initSections, initDemo, restoreExtOnFromStorage, restoreTagOffFromStorage,
-         restoreGroupFromStorage, restoreFolderFromStorage, restoreClusterFromStorage, sectOpen, refreshData,
+import { buildUI, initPanel, openPanelTab, initDemo, restoreExtOnFromStorage, restoreTagOffFromStorage,
+         restoreGroupFromStorage, restoreFolderFromStorage, restoreClusterFromStorage, sectVisible, refreshData,
          initReload } from './ui.js';
 import { initReader, openReader, closeReader } from './reader.js';
 import { initFinder, openSwitcher, closeSwitcher, buildTree } from './finder.js';
@@ -44,7 +44,7 @@ async function boot() {
 
   initGraph();                           // ForceGraph3D + orphanPull + controls + trailGroup
   window.__G = S.Graph; // debug hook: truy cập Graph từ DevTools console
-  window.__fx = { nodeOnScreen, followFlyTo, agentTrails, agentFlow, replayFlow, buildUI, updateTrails, updateWarps, spawnWarp, warps, openReader, closeReader, openSwitcher, closeSwitcher, buildTree, openFileActions, closeFileActions, openTimeline, closeTimeline, openDashboard, closeDashboard, openWorkMap, closeWorkMap, openInsight, closeInsight, pollInsight, openIntegrity, closeIntegrity, pollIntegrity, openOnboarding, closeOnboarding, WS, wsOpen, wsSwitch, wsCloseTab, wsSplit, wsBack, togglePin, pushRecent, renderSbSections, pollActivity, openUpdate, closeUpdate, pollUpdate, toggleConsent, pickVault }; // debug hook nghiệm thu (Ư1/Ư4/Ư6/Reader/Finder/Cockpit/Workspace/Insight — tab ẩn không có rAF, phải gọi tay; pollActivity thêm ở W64 để nghiệm thu nhánh boot_id đổi mà không cần tab hiện)
+  window.__fx = { nodeOnScreen, followFlyTo, agentTrails, agentFlow, replayFlow, buildUI, updateTrails, updateWarps, spawnWarp, warps, openReader, closeReader, openSwitcher, closeSwitcher, buildTree, openFileActions, closeFileActions, openTimeline, closeTimeline, openDashboard, closeDashboard, openWorkMap, closeWorkMap, openInsight, closeInsight, pollInsight, openIntegrity, closeIntegrity, pollIntegrity, openOnboarding, closeOnboarding, WS, wsOpen, wsSwitch, wsCloseTab, wsSplit, wsBack, togglePin, pushRecent, renderSbSections, pollActivity, openUpdate, closeUpdate, pollUpdate, toggleConsent, pickVault, openPanelTab }; // debug hook nghiệm thu (Ư1/Ư4/Ư6/Reader/Finder/Cockpit/Workspace/Insight — tab ẩn không có rAF, phải gọi tay; pollActivity thêm ở W64 để nghiệm thu nhánh boot_id đổi mà không cần tab hiện)
 
   // W43: dich markup tinh TRUOC khi cac module doc/dung UI — chay mot lan, khong ton kem
   applyI18n();
@@ -69,7 +69,7 @@ async function boot() {
   pollWorkCount();                // số tóm tắt cho section panel (không mở overlay)
   initInsight();                  // 🩺 Sức khoẻ vault (/insight — W10)
   initIntegrity();                // 🧪 Toàn vẹn vault (/integrity — W11), cùng section 🩺
-  initSections();                 // Ư2.1: gập/mở section + nhớ trạng thái localStorage
+  initPanel();                    // W701: dải 4 nút mở bảng; section gập/mở + nhớ trạng thái
   initOnboarding();               // 🌱 Vault TRỐNG / cài sai chỗ (W13 + W42): mời 3 lối đi
   // Ư3.3: chú giải ký hiệu chuỗi — đóng 1 lần là nhớ vĩnh viễn
   try { if (localStorage.getItem('kbgraph3d.chainHelp.v1') === 'off') $('chain-help').style.display = 'none'; } catch (e) {}
@@ -87,24 +87,22 @@ async function boot() {
   scheduleAmbient();               // Ư6.2: sao băng nền 40–90s/lần khi nhàn rỗi
   updateStats();
   requestAnimationFrame(fxLoop);
-  // Poll có điều kiện: tab ẩn nghỉ hết; chains chỉ khi panel MỞ + section chuỗi MỞ (Ư2.1);
-  // heat khi (panel + section heat) mở HOẶC heatMode bật (node highlight cần data kể cả lúc panel ẩn).
-  const panelOpen = () => !$('panel').classList.contains('hidden');
-  const heatWanted = () => S.heatMode || (panelOpen() && sectOpen('heat'));
-  // 🩺 chỉ số ở thang ngày/tuần: đo MỘT lần lúc boot (nếu section đang mở), sau đó
-  // chỉ khi mở section / mở overlay / bấm ↻ — không có vòng poll nền.
-  if (panelOpen() && sectOpen('insight')) { pollInsight(); pollIntegrity(); }
+  // Poll có điều kiện: tab ẩn nghỉ hết; chains chỉ khi section chuỗi đang NHÌN THẤY (W701:
+  // bảng mở + đúng nút + không gập); heat thêm trường hợp heatMode bật (node highlight cần
+  // data kể cả lúc bảng đóng). 🩺 chỉ số ở thang ngày/tuần nên không poll nền: đo khi mở
+  // nút Vault / mở overlay / bấm ↻.
+  const heatWanted = () => S.heatMode || sectVisible('heat');
   pollActivity();
   setInterval(() => { if (!document.hidden) pollActivity(); }, 800);
   // Vault đổi từ ngoài app (user tự tạo note đầu tiên) → nút mời 🌱 tự biến mất
   setInterval(async () => { if (!document.hidden) { await refreshData(); syncOnbFab(); } }, 45000);
   pollChains();
-  setInterval(() => { if (!document.hidden && panelOpen() && sectOpen('chains')) pollChains(); }, 4000);
+  setInterval(() => { if (!document.hidden && sectVisible('chains')) pollChains(); }, 4000);
   $('ch-refresh').onclick = pollChains;
   pollHeat();
   setInterval(() => { if (!document.hidden && heatWanted()) pollHeat(); }, 4000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { pollActivity(); if (panelOpen()) { pollChains(); pollHeat(); } }
+    if (!document.hidden) { pollActivity(); if (sectVisible('chains')) pollChains(); if (heatWanted()) pollHeat(); }
   });
   window.addEventListener('resize', () =>
     S.Graph.width(innerWidth).height(innerHeight));

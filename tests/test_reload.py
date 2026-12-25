@@ -127,21 +127,30 @@ check("10 pollActivity co trong __fx (nghiem thu tab an)",
 
 # --- 11: W65, panel phai tranh TOAN BO dong brand o viewport hep ---
 # Chi nang z-index se lam nut bam lai duoc nhung chu van chong len panel. Contract la
-# responsive layout: panel + toggle cung lui xuong; live QA van phai do elementFromPoint.
+# responsive layout: panel + dai 4 nut (#rail, W701) cung lui xuong; live QA van phai do elementFromPoint.
 narrow = css_block(css, "@media (max-width: 700px)")
 panel_narrow = css_block(narrow, "#panel")
-toggle_narrow = css_block(narrow, "#panel-toggle")
+rail_narrow = css_block(narrow, "#rail")
 panel_top = px_prop(panel_narrow, "top")
-toggle_top = px_prop(toggle_narrow, "top")
+rail_top = px_prop(rail_narrow, "top")
 check("11 W65 co breakpoint hep <=700px", bool(narrow))
 check("11 W65/W180 panel lui xuong duoi vault button (top >=68px)",
       panel_top is not None and panel_top >= 68, panel_top)
-check("11 W65 panel-toggle lui theo panel (top >= panel+6px)",
-      toggle_top is not None and panel_top is not None and toggle_top >= panel_top + 6,
-      (panel_top, toggle_top))
+check("11 W65/W701 dai 4 nut cung lui xuong duoi vault button (top >=68px)",
+      rail_top is not None and rail_top >= 68, rail_top)
 sidebar_top = px_prop(css_block(css, "\n#sidebar "), "top")
 check("11 W180 sidebar cung lui xuong duoi vault button (top >=68px)",
       sidebar_top is not None and sidebar_top >= 68, sidebar_top)
+
+# --- 11b: W701, moi section trong #panel phai thuoc mot nut cua #rail ---
+# openPanelTab() chi hien section co data-tab trung nut vua bam. Them section ma quen
+# data-tab (hoac go sai) thi no bien mat vinh vien, khong loi console nao bao.
+sect_tags = re.findall(r'<div class="sect"[^>]*>', html)
+sect_tabs = [(re.search(r'data-tab="([^"]+)"', t) or [None, None])[1] for t in sect_tags]
+rail_tabs = re.findall(r'<button[^>]*class="rail-b"[^>]*data-tab="([^"]+)"', html)
+check("11b W701 moi section thuoc dung mot nut, moi nut co section",
+      len(sect_tags) > 0 and len(rail_tabs) == len(set(rail_tabs))
+      and set(sect_tabs) == set(rail_tabs), (sect_tabs, rail_tabs))
 
 # --- 12: W180 Vault Switcher nằm đúng vùng click brand + có nhãn hiện hành ---
 check("12 index.html co dung 1 nut #vault-switch", html.count('id="vault-switch"') == 1,

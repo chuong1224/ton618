@@ -24,7 +24,7 @@
 
 <div id="brand">
   <h1>TON618</h1>
-  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><span aria-hidden="true">📁</span><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button> · SYNTHWAVE · <span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.2.1</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
+  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><span aria-hidden="true">📁</span><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button> · SYNTHWAVE · <span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.3.0</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
 </div>
 
 <div id="sidebar">
@@ -52,56 +52,36 @@
   <button class="btn" id="ph-uni" data-i18n-title="layout.uni" title="Bố cục Vũ Trụ — xếp theo cây index: root làm tâm, lá quây quanh index">🪐</button>
 </div>
 
-<div id="panel">
+<div id="panel" class="hidden" role="region" aria-labelledby="panel-title">
+<div id="panel-head"><span id="panel-title"></span><button type="button" id="panel-x" data-i18n-title="panel.close" data-i18n-aria="panel.close" title="Đóng bảng (Esc)" aria-label="Đóng bảng (Esc)">✕</button></div>
 <div id="panel-body">
-  <div class="sect">
-    <div class="stats" data-i18n-title="stats.tip" title="Đang sáng trên graph / tổng trong vault (khi có lọc — gồm cả lọc thư mục và nhóm màu)"><span><b id="st-n">0</b> <span data-i18n="stats.notes">note</span></span><span><b id="st-l">0</b> <span data-i18n="stats.links">liên kết</span></span><span><b id="st-f">0</b> <span data-i18n="stats.files">file</span></span><span><b id="st-t">0</b> <span data-i18n="stats.tags">tag</span></span><span style="margin-left:auto;color:var(--faint);font-size:10.5px" data-i18n-title="stats.gen.tip" title="Giờ server quét vault lần cuối">🗘 <span id="st-gen">—</span></span></div>
+  <div class="sect" data-sect="folders" data-tab="filter">
+    <h2 data-i18n-title="filter.folders.tip" data-i18n="filter.folders" title="Click 1 thư mục để chỉ hiện note, file và tag của thư mục đó; click &quot;Hiện tất cả&quot; (hoặc click lại thư mục) để hiện hết. Cây vault, Ctrl+P và Work Map vẫn mở được mọi note">📁 Thư mục</h2>
+    <div class="chips" id="folderchips"></div>
   </div>
-  <div class="sect" data-sect="search">
-    <h2 data-i18n="search.h2">Tìm note hoặc file</h2>
-    <input id="search" list="notes-dl" data-i18n-ph="search.ph" placeholder="Gõ tên note/file rồi Enter…">
-    <datalist id="notes-dl"></datalist>
-    <div id="search-miss" data-i18n="search.miss">Không tìm thấy note hoặc file nào khớp — thử từ khoá khác (không cần gõ dấu).</div>
+  <div class="sect" data-sect="groups" data-tab="filter">
+    <h2 data-i18n-title="filter.groups.tip" data-i18n="filter.groups" title="Click 1 nhóm để làm nổi bật — note nhóm khác và node tag/file MỜ ĐI (vẫn giữ vị trí trên graph, không gỡ)">🎨 Nhóm màu note</h2>
+    <div class="chips" id="legend"></div>
   </div>
-  <div class="sect" data-sect="work">
-    <h2 data-i18n="work.h2">🌳 Work Map</h2>
-    <div id="wm-mini" data-i18n="work.loading">đang đọc…</div>
-    <div class="btns" style="margin-top:8px">
-      <button class="btn" id="wm-open" data-i18n-title="work.open.tip" data-i18n="work.open" title="Bản đồ mọi việc đang mở — đọc từng nhóm từ trên xuống">🌳 Mở bản đồ</button>
-    </div>
+  <div class="sect" data-sect="filteradv" data-tab="filter">
+    <h2 data-i18n="filter.adv">Nâng cao: tag và đuôi file</h2>
+    <h3 data-i18n-title="filter.tags.tip" title="Bật/tắt node tag (hình kim cương) TRÊN GRAPH — không lọc note theo tag"><span data-i18n="filter.tags">🏷 Node tag trên graph</span> <span class="mini"><button id="tag-all" data-i18n="filter.all">Tất cả</button><button id="tag-none" data-i18n="filter.none">Ẩn hết</button></span></h3>
+    <div class="chips" id="tagchips"></div>
+    <h3 data-i18n-title="filter.exts.tip" title="Bật/tắt node file đính kèm theo đuôi — mặc định ẩn hết cho gọn graph"><span data-i18n="filter.exts">📎 Node file theo đuôi</span> <span class="mini"><button id="ext-all" data-i18n="filter.all">Tất cả</button><button id="ext-none" data-i18n="filter.none">Ẩn hết</button></span></h3>
+    <div class="chips" id="extchips"></div>
   </div>
-  <div class="sect" data-sect="agent">
-    <h2><span data-i18n="agent.h2">Hoạt động Agent</span> <span id="agent-dot"></span></h2>
+  <div class="sect" data-sect="agent" data-tab="agent">
+    <h2><span data-i18n="agent.h2">Hoạt động Agent</span></h2>
     <div id="agent-legend"></div>
     <div id="feed"><div class="empty" data-i18n-html="agent.empty">Chưa có hoạt động.<br>Khi agent đọc / tìm / sửa note trong vault,<br>node sẽ phát sáng tại đây.</div></div>
-    <div class="btns" style="margin-top:8px">
-      <button class="btn demo" id="btn-demo" data-i18n="agent.demo">▶ Demo hiệu ứng</button>
-    </div>
   </div>
-  <div class="sect" data-sect="chains">
+  <div class="sect" data-sect="chains" data-tab="agent">
     <h2><span data-i18n="chain.h2">⛓ Chuỗi truy xuất</span> <span class="mini"><button id="ch-refresh" data-i18n-title="chain.refresh" title="Làm mới">↻</button></span></h2>
     <div id="chain-stats"></div>
     <div id="chain-help"><span data-i18n="chain.help">📄 note khác nhau/tổng lượt · ⟳ đọc lặp · ✎ sửa lặp · ▶ phát lại</span><span id="chain-help-x" data-i18n-title="chain.help.hide" title="Ẩn chú giải (nhớ lựa chọn)">✕</span></div>
     <div id="chains"><div class="empty" style="color:var(--faint);font-size:11.5px;text-align:center;padding:12px 6px" data-i18n="chain.empty">Chưa có chuỗi truy xuất.</div></div>
   </div>
-  <div class="sect" data-sect="cockpit">
-    <h2 data-i18n="ck.h2">🚀 Cockpit ngày</h2>
-    <div class="row" style="margin-bottom:8px"><span data-i18n="ck.day">Ngày trong log</span> <select id="ck-day" data-i18n-title="ck.day.tip" title="Các ngày còn event trong log hoạt động (log cuộn)"></select></div>
-    <div class="btns">
-      <button class="btn" id="ck-replay" data-i18n-title="ck.replay.tip" data-i18n="ck.replay" title="Phát lại hành trình agent trong ngày trên graph — thanh tua hiện ở đáy màn hình">🎬 Phát lại</button>
-      <button class="btn" id="ck-dash" data-i18n-title="ck.dash.tip" data-i18n="ck.dash" title="Dashboard hiệu quả truy xuất trong ngày: per-agent, theo giờ, top note">📊 Dashboard</button>
-    </div>
-  </div>
-  <div class="sect" data-sect="insight">
-    <h2><span data-i18n="ins.h2">🩺 Sức khoẻ vault</span> <span class="mini"><button id="ins-refresh" data-i18n-title="ins.refresh" title="Đo lại (cả truy xuất lẫn toàn vẹn)">↻</button></span></h2>
-    <div id="ins-mini" data-i18n="ins.measuring">đang đo…</div>
-    <div id="itg-mini" data-i18n-title="itg.mini.tip" data-i18n="itg.checking" title="Đèn báo cơ học: wikilink/nhúng gãy, anchor lệch heading, ảnh mồ côi, YAML frontmatter vỡ hoặc thiếu trường, file nhị phân chưa mở nilon">đang kiểm…</div>
-    <div class="btns" style="margin-top:8px">
-      <button class="btn" id="ins-open" data-i18n-title="ins.open.tip" data-i18n="ins.open" title="Vault đang khoẻ không: note nóng/nguội theo tuần, note chưa vào đường truy xuất, cụm ít kết nối, coverage theo khu vực">🩺 Truy xuất</button>
-      <button class="btn" id="itg-open" data-i18n-title="itg.open.tip" data-i18n="itg.open" title="Vault có đang gãy chỗ nào không: link/nhúng/anchor gãy, ảnh mồ côi, YAML frontmatter vỡ hoặc thiếu trường, file nhị phân chưa mở nilon — click một mục để mở note">🧪 Toàn vẹn</button>
-    </div>
-  </div>
-  <div class="sect" data-sect="heat">
+  <div class="sect" data-sect="heat" data-tab="agent">
     <h2 data-i18n="heat.h2">🔥 Điểm nóng truy xuất</h2>
     <div class="row" style="margin-bottom:8px"><span data-i18n="heat.row">Tô sáng graph theo tần suất</span> <div class="sw" id="sw-heat"></div></div>
     <div class="btns" style="margin-bottom:6px">
@@ -111,18 +91,31 @@
     <div id="heat-stats"></div>
     <div id="heat-top"><div id="heat-empty" data-i18n="heat.empty">Chưa có dữ liệu truy xuất.</div></div>
   </div>
-  <div class="sect" data-sect="filter">
-    <h2 data-i18n="filter.h2">Lọc hiển thị</h2>
-    <h3 data-i18n-title="filter.folders.tip" data-i18n="filter.folders" title="Click 1 thư mục để chỉ hiện note, file và tag của thư mục đó; click &quot;Hiện tất cả&quot; (hoặc click lại thư mục) để hiện hết. Cây vault, ô tìm và Work Map vẫn mở được mọi note">📁 Thư mục (click để xem riêng)</h3>
-    <div class="chips" id="folderchips"></div>
-    <h3 data-i18n-title="filter.groups.tip" data-i18n="filter.groups" title="Click 1 nhóm để làm nổi bật — note nhóm khác và node tag/file MỜ ĐI (vẫn giữ vị trí trên graph, không gỡ)">🎨 Nhóm màu note (click để lọc)</h3>
-    <div class="chips" id="legend"></div>
-    <h3 data-i18n-title="filter.tags.tip" title="Bật/tắt node tag (hình kim cương) TRÊN GRAPH — không lọc note theo tag"><span data-i18n="filter.tags">🏷 Node tag trên graph</span> <span class="mini"><button id="tag-all" data-i18n="filter.all">Tất cả</button><button id="tag-none" data-i18n="filter.none">Ẩn hết</button></span></h3>
-    <div class="chips" id="tagchips"></div>
-    <h3 data-i18n-title="filter.exts.tip" title="Bật/tắt node file đính kèm theo đuôi — mặc định ẩn hết cho gọn graph"><span data-i18n="filter.exts">📎 Node file theo đuôi</span> <span class="mini"><button id="ext-all" data-i18n="filter.all">Tất cả</button><button id="ext-none" data-i18n="filter.none">Ẩn hết</button></span></h3>
-    <div class="chips" id="extchips"></div>
+  <div class="sect" data-sect="cockpit" data-tab="agent">
+    <h2 data-i18n="ck.h2">🚀 Cockpit ngày</h2>
+    <div class="row" style="margin-bottom:8px"><span data-i18n="ck.day">Ngày trong log</span> <select id="ck-day" data-i18n-title="ck.day.tip" title="Các ngày còn event trong log hoạt động (log cuộn)"></select></div>
+    <div class="btns">
+      <button class="btn" id="ck-replay" data-i18n-title="ck.replay.tip" data-i18n="ck.replay" title="Phát lại hành trình agent trong ngày trên graph — thanh tua hiện ở đáy màn hình">🎬 Phát lại</button>
+      <button class="btn" id="ck-dash" data-i18n-title="ck.dash.tip" data-i18n="ck.dash" title="Dashboard hiệu quả truy xuất trong ngày: per-agent, theo giờ, top note">📊 Dashboard</button>
+    </div>
   </div>
-  <div class="sect" data-sect="fx">
+  <div class="sect" data-sect="work" data-tab="vault">
+    <h2 data-i18n="work.h2">🌳 Work Map</h2>
+    <div id="wm-mini" data-i18n="work.loading">đang đọc…</div>
+    <div class="btns" style="margin-top:8px">
+      <button class="btn" id="wm-open" data-i18n-title="work.open.tip" data-i18n="work.open" title="Bản đồ mọi việc đang mở — đọc từng nhóm từ trên xuống">🌳 Mở bản đồ</button>
+    </div>
+  </div>
+  <div class="sect" data-sect="insight" data-tab="vault">
+    <h2><span data-i18n="ins.h2">🩺 Sức khoẻ vault</span> <span class="mini"><button id="ins-refresh" data-i18n-title="ins.refresh" title="Đo lại (cả truy xuất lẫn toàn vẹn)">↻</button></span></h2>
+    <div id="ins-mini" data-i18n="ins.measuring">đang đo…</div>
+    <div id="itg-mini" data-i18n-title="itg.mini.tip" data-i18n="itg.checking" title="Đèn báo cơ học: wikilink/nhúng gãy, anchor lệch heading, ảnh mồ côi, YAML frontmatter vỡ hoặc thiếu trường, file nhị phân chưa mở nilon">đang kiểm…</div>
+    <div class="btns" style="margin-top:8px">
+      <button class="btn" id="ins-open" data-i18n-title="ins.open.tip" data-i18n="ins.open" title="Vault đang khoẻ không: note nóng/nguội theo tuần, note chưa vào đường truy xuất, cụm ít kết nối, coverage theo khu vực">🩺 Truy xuất</button>
+      <button class="btn" id="itg-open" data-i18n-title="itg.open.tip" data-i18n="itg.open" title="Vault có đang gãy chỗ nào không: link/nhúng/anchor gãy, ảnh mồ côi, YAML frontmatter vỡ hoặc thiếu trường, file nhị phân chưa mở nilon — click một mục để mở note">🧪 Toàn vẹn</button>
+    </div>
+  </div>
+  <div class="sect" data-sect="fx" data-tab="settings">
     <h2 data-i18n="fx.h2">Hiệu ứng</h2>
     <div class="rows">
       <div class="row"><span data-i18n="fx.neon">Độ rực neon</span> <input type="range" id="sl-neon" min="0" max="100" value="32"></div>
@@ -135,15 +128,23 @@
       <div class="row" data-i18n-title="fx.cluster.tip" title="Kéo note về trọng tâm nhóm màu của nó — nhóm tách thành cụm rõ trên không gian; Index / MOC và Khác thả tự do làm cầu nối giữa các cụm"><span data-i18n="fx.cluster">🧲 Gom cụm nhóm màu</span> <div class="sw" id="sw-cluster"></div></div>
     </div>
   </div>
-  <div class="sect" data-sect="layout">
+  <div class="sect" data-sect="layout" data-tab="settings">
     <h2 data-i18n="layout.h2">Bố cục</h2>
     <div class="btns">
       <button class="btn" id="ph-unpin" data-i18n-title="layout.unpin.tip" data-i18n="layout.unpin" title="Thả mọi node đã ghim sau khi kéo tay — layout tự sắp xếp lại">📌 Thả ghim tất cả</button>
+      <button class="btn demo" id="btn-demo" data-i18n="agent.demo">▶ Demo hiệu ứng</button>
     </div>
   </div>
 </div>
 </div>
-<button id="panel-toggle" data-i18n-title="panel.toggle.tip" title="Ẩn/hiện bảng điều khiển">☰</button>
+<div id="rail" role="group" data-i18n-aria="rail.aria" aria-label="Bảng điều khiển">
+  <button type="button" class="rail-b" data-tab="filter" aria-controls="panel" aria-expanded="false" data-i18n-title="rail.filter" data-i18n-aria="rail.filter" title="Lọc hiển thị" aria-label="Lọc hiển thị"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg></button>
+  <button type="button" class="rail-b" data-tab="agent" aria-controls="panel" aria-expanded="false" data-i18n-title="rail.agent" data-i18n-aria="rail.agent" title="Hoạt động agent" aria-label="Hoạt động agent"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1.5M15 13v1.5M1.8 12.5v3M22.2 12.5v3"/></svg><span id="agent-dot"></span></button>
+  <button type="button" class="rail-b" data-tab="vault" aria-controls="panel" aria-expanded="false" data-i18n-title="rail.vault" data-i18n-aria="rail.vault" title="Vault: Work Map và sức khoẻ" aria-label="Vault: Work Map và sức khoẻ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h4l3-7.5 5 15 3-7.5h4"/></svg></button>
+  <button type="button" class="rail-b" data-tab="settings" aria-controls="panel" aria-expanded="false" data-i18n-title="rail.settings" data-i18n-aria="rail.settings" title="Cài đặt hình ảnh" aria-label="Cài đặt hình ảnh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</div>
+<div id="mapbar" role="group" data-i18n-aria="mapbar.aria" aria-label="Bộ lọc đang bật"></div>
+<div class="stats" id="stats" data-i18n-title="stats.tip" title="Đang sáng trên graph / tổng trong vault (khi có lọc — gồm cả lọc thư mục và nhóm màu)"><span><b id="st-n">0</b> <span data-i18n="stats.notes">note</span></span><span><b id="st-l">0</b> <span data-i18n="stats.links">liên kết</span></span><span><b id="st-f">0</b> <span data-i18n="stats.files">file</span></span><span><b id="st-t">0</b> <span data-i18n="stats.tags">tag</span></span><span style="margin-left:auto;color:var(--faint);font-size:10.5px" data-i18n-title="stats.gen.tip" title="Giờ server quét vault lần cuối">🗘 <span id="st-gen">—</span></span></div>
 
 <div id="reader">
   <div class="pane" data-pane="0">
