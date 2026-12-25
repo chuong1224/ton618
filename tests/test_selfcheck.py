@@ -368,12 +368,12 @@ _env_chu = {k: v for k, v in os.environ.items() if k != "GRAPH3D_TEST_RUN_ID"}
 _env_chu["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
-def chay_chu(code):
+def chay_chu(code, env=_env_chu):
     """Chay `code` trong process CHU run-id moi; tra dict JSON no in ra dong cuoi.
     Process con tu don SCRATCH cua no sau khi in, de bo nay khong de lai rac."""
     r = subprocess.run([sys.executable, "-c", "import _scratch as S, json, os\n" + code
                         + "\nS.cleanup_own()"],
-                       cwd=os.path.dirname(os.path.abspath(__file__)), env=_env_chu,
+                       cwd=os.path.dirname(os.path.abspath(__file__)), env=env,
                        capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     try:
         return _json.loads(r.stdout.strip().splitlines()[-1])
@@ -419,18 +419,25 @@ don = chay_chu("p = S.SCRATCH; os.makedirs(os.path.join(p, 'x'), exist_ok=True)\
 check("J6 chu goi cleanup_own -> SCRATCH cua minh bien mat",
       don.get("ok") is True and don.get("con") is False, don)
 
+# W704: ba thu muc gia phai nam trong BASE RIENG cua ca nay. BASE that dung chung ca may:
+# mot selfcheck khac chay cung luc se prune mat _cu truoc, J7 do gia. Doi TEMP cua process
+# con la du — _scratch suy BASE tu gettempdir(), dung duong that, khong can seam.
+_tam = os.path.join(SCR.SCRATCH, "w704-temp")
+_goc = os.path.join(_tam, os.path.basename(SCR.BASE))
+os.makedirs(_goc, exist_ok=True)
+_env_tam = dict(_env_chu, TEMP=_tam, TMP=_tam, TMPDIR=_tam)
 _tag = _uuid.uuid4().hex[:8]
 _so = str(_uuid.uuid4().int % 10 ** 9)
-_cu = os.path.join(SCR.BASE, "9%s-%s" % (_so, _tag))                # dung dang, cu 2 ngay
-_moi = os.path.join(SCR.BASE, "8%s-%s" % (_so, _tag))               # dung dang, moi tao
-_la = os.path.join(SCR.BASE, "w624-giu-%s" % _tag)                  # sai dang, cu 2 ngay
+_cu = os.path.join(_goc, "9%s-%s" % (_so, _tag))                # dung dang, cu 2 ngay
+_moi = os.path.join(_goc, "8%s-%s" % (_so, _tag))               # dung dang, moi tao
+_la = os.path.join(_goc, "w624-giu-%s" % _tag)                  # sai dang, cu 2 ngay
 for _p in (_cu, _moi, _la):
     os.makedirs(os.path.join(_p, "rac"), exist_ok=True)
 _hai_ngay = _time.time() - 2 * 24 * 3600
 for _p in (_cu, _la):
     os.utime(_p, (_hai_ngay, _hai_ngay))
 try:
-    tia = chay_chu("print(json.dumps({'xoa': S.prune_old()}))")
+    tia = chay_chu("print(json.dumps({'xoa': S.prune_old()}))", _env_tam)
     check("J7 prune_old xoa thu muc run-id cu hon 24h",
           not os.path.isdir(_cu) and os.path.basename(_cu) in (tia.get("xoa") or []), tia)
     check("J8 prune_old giu thu muc run-id con moi (co the dang chay)", os.path.isdir(_moi), tia)
@@ -438,7 +445,7 @@ try:
     check("J10 process ke thua run-id khong prune", con.get("tia") == [], con)
 finally:
     for _p in (_cu, _moi, _la):                    # chi dung 3 path chinh lan nay tao
-        if os.path.isdir(_p) and os.path.dirname(_p) == SCR.BASE:
+        if os.path.isdir(_p) and os.path.dirname(_p) == _goc:
             shutil.rmtree(_p, ignore_errors=True)
 
 print("\nTONG KET test_selfcheck: %s" % (

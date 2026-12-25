@@ -142,6 +142,11 @@ sidebar_top = px_prop(css_block(css, "\n#sidebar "), "top")
 check("11 W180 sidebar cung lui xuong duoi vault button (top >=68px)",
       sidebar_top is not None and sidebar_top >= 68, sidebar_top)
 
+# --- 11a: W703, dong brand khong dai qua cot cay vault (Reader mo ngay sau --rail-w) ---
+brand_w = re.search(r"(?<![-\w])width:\s*([^;]+);", css_block(css, "\n#brand"))
+check("11a W703 be rong brand bam theo --rail-w", bool(brand_w) and "var(--rail-w)" in brand_w.group(1),
+      brand_w and brand_w.group(1))
+
 # --- 11b: W701, moi section trong #panel phai thuoc mot nut cua #rail ---
 # openPanelTab() chi hien section co data-tab trung nut vua bam. Them section ma quen
 # data-tab (hoac go sai) thi no bien mat vinh vien, khong loi console nao bao.

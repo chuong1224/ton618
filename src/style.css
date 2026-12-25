@@ -21,24 +21,33 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .tt-tags { margin-top: 4px; color: var(--faint); font-size: 11px; }
 
 /* ---------- khung trên trái ---------- */
-#brand { position: absolute; top: 14px; left: 16px; z-index: 10; pointer-events: none; }
+/* W703: dòng brand KHÔNG được dài quá cột cây vault. Reader (z-index 15) mở ngay sau
+   --rail-w và nằm trên #brand, nên phần thừa của dòng này (VI/EN) mất click. Hết chỗ thì
+   bỏ chữ trang trí trước, rồi tên vault tự rút gọn; các nút giữ nguyên cỡ. */
+#brand { position: absolute; top: 14px; left: 16px; z-index: 10; pointer-events: none;
+  width: calc(var(--rail-w) - 16px); container-type: inline-size; }
+:root.rail-hidden #brand, :root.vault-empty #brand { width: min(440px, calc(100vw - 32px)); }
 #brand h1 { margin: 0; font-size: 19px; letter-spacing: 3px; font-weight: 700;
   background: linear-gradient(90deg, var(--magenta), var(--violet), var(--cyan));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 10px rgba(255,46,151,.55)); }
 #brand .sub { color: var(--faint); font-size: 11.5px; letter-spacing: 1px; margin-top: 2px;
-  white-space: nowrap; }
+  white-space: nowrap; display: flex; align-items: center; }
+:where(#brand .sub > *) { flex: none; }        /* :where = specificity 0, để rule của nút vault bên dưới ghi đè được */
+.brand-tag { margin-right: 7px; }
+@container (max-width: 400px) { .brand-tag { display: none; } }
 
 /* W180: active vault nằm ngay trên UI chính. #brand không nhận pointer event để khỏi
    chắn canvas, nên nút này BẮT BUỘC tự bật lại giống VI/EN và ⟳. */
 #vault-switch { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 190px;
+  flex: 0 1 auto; min-width: 0; margin-right: 7px;   /* phần tử DUY NHẤT của dòng brand được co (W703) */
   padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border);
   background: rgba(20,18,31,.6); color: var(--cyan); font: inherit; letter-spacing: .3px;
   cursor: pointer; vertical-align: middle; pointer-events: auto; }
 /* Nút brand nhỏ để không chiếm canvas, nhưng hit area cần đủ rộng và phải phủ cả
    border sub-pixel; pseudo-element thuộc chính button nên elementFromPoint vẫn trả nút. */
 #vault-switch::before { content: ""; position: absolute; inset: -3px; }
-#vault-label { max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#vault-label { min-width: 0; max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #vault-switch:hover, #vault-switch:focus-visible { border-color: var(--cyan); outline: none; }
 #vault-switch.busy { color: var(--cyan); animation: reload-pulse 1.2s ease-in-out infinite; }
 #vault-switch.warn { color: var(--orange); border-color: var(--orange); }
@@ -47,6 +56,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 @media (max-width: 500px) {
   #vault-switch { max-width: 105px; padding-left: 4px; padding-right: 4px; }
   #vault-label { max-width: 70px; }
+}
+/* Cột kéo hẹp mà lại đang có badge "thiếu N bản": badge mở cùng hộp với số version nên
+   thay chỗ nó được, và badge tự rút gọn (còn tooltip). */
+@container (max-width: 250px) {
+  #app-ver:has(+ #update-badge:not([hidden])) { display: none; }
+  #brand #vault-switch { min-width: 44px; }
+  #brand #update-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Native folder picker is modal to the app, while this full-screen status
