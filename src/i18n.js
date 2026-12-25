@@ -255,8 +255,9 @@ export const DICT = {
     /* --- panel: lọc + hiệu ứng + bố cục --- */
     'filter.h2': 'Lọc hiển thị',
     'filter.folders': '📁 Thư mục (click để xem riêng)',
-    'filter.folders.tip': 'Click 1 thư mục để chỉ hiện note, file và tag của thư mục đó; click lại để hiện hết. Cây vault, ô tìm và Work Map vẫn mở được mọi note',
+    'filter.folders.tip': 'Click 1 thư mục để chỉ hiện note, file và tag của thư mục đó; click "Hiện tất cả" (hoặc click lại thư mục) để hiện hết. Cây vault, ô tìm và Work Map vẫn mở được mọi note',
     'filter.folders.root': 'Gốc vault',
+    'filter.folders.all': 'Hiện tất cả',
     'filter.groups': '🎨 Nhóm màu note (click để lọc)',
     'filter.groups.tip': 'Click 1 nhóm để làm nổi bật — note nhóm khác và node tag/file MỜ ĐI (vẫn giữ vị trí trên graph, không gỡ)',
     'filter.tags': '🏷 Node tag trên graph',
@@ -695,8 +696,9 @@ export const DICT = {
 
     'filter.h2': 'Display filters',
     'filter.folders': '📁 Folders (click to isolate)',
-    'filter.folders.tip': 'Click a folder to show only its notes, files and tags; click again to show everything. The vault tree, search and Work Map still open any note',
+    'filter.folders.tip': 'Click a folder to show only its notes, files and tags; click "Show all" (or the folder again) to show everything. The vault tree, search and Work Map still open any note',
     'filter.folders.root': 'Vault root',
+    'filter.folders.all': 'Show all',
     'filter.groups': '🎨 Note colour groups (click to filter)',
     'filter.groups.tip': 'Click a group to spotlight it — notes of other groups and tag/file nodes DIM (they keep their position, nothing is removed)',
     'filter.tags': '🏷 Tag nodes on the graph',

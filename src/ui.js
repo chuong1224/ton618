@@ -228,19 +228,30 @@ function buildFolderChips() {
   const wrap = $('folderchips'); wrap.innerHTML = '';
   const counts = folderCounts(S.all.nodes);
   if (S.selectedFolder && !counts.some(([f]) => f === S.selectedFolder)) { S.selectedFolder = null; saveFolderToStorage(); }
+  // Chip đầu hàng = "Hiện tất cả" (data-folder rỗng): lối ra nhìn thấy được khi đang lọc,
+  // nên lúc lọc nó KHÔNG mờ như thư mục bị loại — chỉ thôi sáng viền.
   const sync = () => [...wrap.children].forEach(c => {
-    const on = !S.selectedFolder || c.dataset.folder === S.selectedFolder;
+    const f = c.dataset.folder || null;
+    const on = !S.selectedFolder || f === S.selectedFolder;
     c.classList.toggle('on', on);
-    c.classList.toggle('off', !on);
-    c.setAttribute('aria-pressed', String(c.dataset.folder === S.selectedFolder));
+    c.classList.toggle('off', !on && f !== null);
+    c.setAttribute('aria-pressed', String(f === S.selectedFolder));
   });
+  const pick = f => {
+    if (f === S.selectedFolder) return;
+    S.selectedFolder = f;
+    saveFolderToStorage();
+    sync();
+    applyFolder();
+  };
+  if (counts.length) {
+    const total = counts.reduce((sum, [, c]) => sum + c, 0);
+    const all = chip(`${tr('filter.folders.all')} · ${total}`, '#ffffff', true, () => pick(null));
+    all.dataset.folder = '';
+    wrap.appendChild(all);
+  }
   counts.forEach(([f, c]) => {
-    const el = chip(`${f === ROOT_FOLDER ? tr('filter.folders.root') : f} · ${c}`, '#8fefff', true, () => {
-      S.selectedFolder = S.selectedFolder === f ? null : f;
-      saveFolderToStorage();
-      sync();
-      applyFolder();
-    });
+    const el = chip(`${f === ROOT_FOLDER ? tr('filter.folders.root') : f} · ${c}`, '#8fefff', true, () => pick(S.selectedFolder === f ? null : f));
     el.dataset.folder = f;
     wrap.appendChild(el);
   });
