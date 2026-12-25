@@ -157,6 +157,14 @@ check("11b W701 moi section thuoc dung mot nut, moi nut co section",
       len(sect_tags) > 0 and len(rail_tabs) == len(set(rail_tabs))
       and set(sect_tabs) == set(rail_tabs), (sect_tabs, rail_tabs))
 
+# --- 11c: W705, an cay thi Reader ha xuong duoi dong brand, tay nam keo di cung ---
+rail_off = re.search(r"\n:root\.rail-hidden \{([^}]*)\}", css)   # khong dung css_block: rule #brand cung bat dau bang :root.rail-hidden
+reader_top = px_prop(rail_off.group(1), "--reader-top") if rail_off else None
+check("11c W705 an cay: Reader va tay nam keo lui xuong duoi vault button (top >=68px)",
+      reader_top is not None and reader_top >= 68
+      and all("top: var(--reader-top)" in css_block(css, s) for s in ("\n#reader ", "\n#rd-resize ")),
+      reader_top)
+
 # --- 12: W180 Vault Switcher nằm đúng vùng click brand + có nhãn hiện hành ---
 check("12 index.html co dung 1 nut #vault-switch", html.count('id="vault-switch"') == 1,
       html.count('id="vault-switch"'))

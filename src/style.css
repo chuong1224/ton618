@@ -375,14 +375,14 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
    như Obsidian): không phủ lên nữa; màn hẹp thì Reader TỰ THU HẸP theo chỗ còn lại.
    Bề rộng 1/split là hai preference kéo được; CSS vẫn clamp vào viewport.
    Khi bảng bên phải đóng, Reader được tận dụng khoảng trống nhưng chừa dải 4 nút. */
-:root { --reader-w: 520px; --reader-split-w: 1046px; --reader-handle-gap: 2px; }
-#reader { position: absolute; top: 12px; left: calc(12px + var(--rail-w)); bottom: 12px; z-index: 15;
+:root { --reader-w: 520px; --reader-split-w: 1046px; --reader-handle-gap: 2px; --reader-top: 12px; }
+#reader { position: absolute; top: var(--reader-top); left: calc(12px + var(--rail-w)); bottom: 12px; z-index: 15;
   --reader-right-gap: 384px;
   width: clamp(300px, var(--reader-w), calc(100vw - var(--rail-w) - var(--reader-right-gap)));
   background: var(--panel); border: 1px solid var(--border);
   border-radius: 14px; backdrop-filter: blur(10px); display: none;
   overflow: hidden; box-shadow: 0 0 30px rgba(177,74,237,.14), inset 0 0 40px rgba(4,217,255,.03);
-  transition: left .25s ease; }
+  transition: left .25s ease, top .25s ease; }
 #panel.hidden ~ #reader { --reader-right-gap: 72px; }
 #reader.show { display: flex; animation: rdin .22s ease; }
 #reader.split { width: clamp(600px, var(--reader-split-w), calc(100vw - var(--rail-w) - var(--reader-right-gap))); }
@@ -390,10 +390,10 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
 #reader .pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 #reader:not(.split) .pane[data-pane="1"] { display: none; }
 #reader .pane + .pane { border-left: 1px solid var(--border); }
-#rd-resize { position: absolute; top: 12px; bottom: 12px; width: 7px;
+#rd-resize { position: absolute; top: var(--reader-top); bottom: 12px; width: 7px;
   --rd-pref: var(--reader-w); --rd-min: 300px; --rd-right-gap: 384px;
   left: calc(12px + var(--rail-w) + clamp(var(--rd-min), var(--rd-pref), calc(100vw - var(--rail-w) - var(--rd-right-gap))) + var(--reader-handle-gap));
-  display: none; cursor: col-resize; touch-action: none; z-index: 16; transition: left .25s ease; }
+  display: none; cursor: col-resize; touch-action: none; z-index: 16; transition: left .25s ease, top .25s ease; }
 #reader.show + #rd-resize { display: block; }
 #panel.hidden ~ #rd-resize { --rd-right-gap: 72px; }
 #reader.split + #rd-resize { --rd-pref: var(--reader-split-w); --rd-min: 600px; }
@@ -579,7 +579,11 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
    --rail-w = chỗ sidebar chiếm ở cạnh trái (0 khi ẩn) — Reader + hint dời theo,
    một biến duy nhất giữ layout đồng bộ. Trái = ĐIỀU HƯỚNG vault, phải = ĐIỀU KHIỂN graph. */
 :root { --sb-w: 280px; --rail-w: calc(var(--sb-w) + 12px); }   /* --sb-w = bề rộng sidebar (kéo được, JS set); --rail-w LUÔN derived */
-:root.rail-hidden { --rail-w: 0px; }
+:root.rail-hidden { --rail-w: 0px; --reader-top: 68px; }
+/* W705: ẩn cây thì Reader dời sát mép trái, tức nằm đúng dưới dòng brand (vault, version, ⟳,
+   VI/EN) — nên nó phải hạ xuống ngang đỉnh sidebar. Ở độ cao đó #sidebar-toggle (34px, z 21)
+   rơi vào đầu hàng tab của pane trái → hàng tab chừa chỗ cho nút. */
+:root.rail-hidden #reader .pane[data-pane="0"] .tabbar { padding-left: 42px; }
 /* Đang kéo tay nắm: tắt transition các phần tử bám --rail-w — không thì "dây thun" lag theo chuột */
 :root.sb-dragging #sidebar, :root.sb-dragging #sidebar-toggle,
 :root.sb-dragging #reader, :root.sb-dragging #hint { transition: none; }
