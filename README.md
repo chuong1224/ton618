@@ -1,6 +1,6 @@
 # TON618
 
-Formerly Agents Knowledge Base / KB Graph 3D. The 3D graph remains a view inside TON618. See [upgrade and rollback](docs/migration-v2.md). Existing screenshots show the previous branding.
+Formerly Agents Knowledge Base / KB Graph 3D. The 3D graph remains a view inside TON618. See [upgrade and rollback](docs/migration-v2.md).
 
 **A 3D cockpit for your markdown knowledge vault — and a live window into the AI agents working inside it.**
 
