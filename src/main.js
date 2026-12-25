@@ -9,7 +9,7 @@ import { fxLoop, scheduleAmbient, agentTrails, agentFlow, replayFlow,
 import { pollActivity, pollChains } from './activity.js';
 import { pollHeat } from './heat.js';
 import { buildUI, initSections, initDemo, restoreExtOnFromStorage, restoreTagOffFromStorage,
-         restoreGroupFromStorage, restoreClusterFromStorage, sectOpen, refreshData,
+         restoreGroupFromStorage, restoreFolderFromStorage, restoreClusterFromStorage, sectOpen, refreshData,
          initReload } from './ui.js';
 import { initReader, openReader, closeReader } from './reader.js';
 import { initFinder, openSwitcher, closeSwitcher, buildTree } from './finder.js';
@@ -37,6 +37,7 @@ async function boot() {
   S.all.nodes.filter(n => n.kind === 'tag').forEach(n => tagOn.add(n.id)); // tag: mặc định hiện
   restoreTagOffFromStorage();            // …rồi tắt lại đúng tag user đã tắt phiên trước
   restoreGroupFromStorage();             // lọc nhóm màu (legend) — trước visibleData/initGraph
+  restoreFolderFromStorage();            // W03: lọc thư mục — trước indexData (nơi tính tập được hiện)
   restoreExtOnFromStorage();             // đuôi file: nhớ lần bật cuối (localStorage)
   S.data = visibleData();
   indexData();

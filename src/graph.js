@@ -8,6 +8,7 @@ import { pulses, hotLinks, visitFx } from './effects.js';
 import { heatActive, heatNorm } from './heat.js';
 import { openReader } from './reader.js';
 import { openFileActions } from './file-actions.js';
+import { shownIds } from './folder-filter.js';
 
 /* ---------- node 3D object (theo kind) ---------- */
 export function nodeObject(node) {
@@ -41,7 +42,21 @@ export function nodeObject(node) {
   applyNodeState(node);
   return group;
 }
+/* W03: lọc thư mục. Node ngoài thư mục KHÔNG bị gỡ khỏi S.data — nó chỉ không được vẽ
+   (nodeVisibility). Nhờ vậy byId vẫn đủ mọi note (Work Map, Reader, 🩺 mở được note ngoài
+   thư mục), vị trí không đổi và bỏ lọc là graph về đúng chỗ cũ, không reheat. */
+export const nodeShown = x => !S.folderIds || S.folderIds.has(idOf(x));
+const linkShown = l => nodeShown(l.source) && nodeShown(l.target);
+export function applyFolder() {
+  S.folderIds = shownIds(S.data, S.selectedFolder);
+  S.Graph.nodeVisibility(nodeShown).linkVisibility(linkShown);
+  refreshAllNodes();
+  updateStats();
+  // Thư viện dựng lại object ở nhịp digest kế tiếp — đợi rồi mới đo khung để camera ôm đúng phần đang hiện
+  setTimeout(() => { S.Graph.zoomToFit(900, 70); pauseRotate(); }, 150);
+}
 export function nodeActive(n) {
+  if (!nodeShown(n)) return false;
   if (!S.selectedGroup) return true;
   return n.kind === 'note' && n.group === S.selectedGroup;
 }
@@ -141,6 +156,7 @@ export function indexData() {
     const t = typeof l.target === 'object' ? l.target : byId.get(l.target);
     if (s && t) { adjacency.get(s).push(l); adjacency.get(t).push(l); }
   });
+  S.folderIds = shownIds(S.data, S.selectedFolder);   // W03: data đổi (tag/đuôi file/vault) → tính lại
 }
 
 /* ---------- Ư3.1: thả ghim node (kéo tay = ghim vĩnh viễn, trước đây không có đường gỡ) ---------- */
@@ -599,6 +615,7 @@ export function uniRefresh() {
 
 /* ---------- camera ---------- */
 export function flyTo(node, ms) {
+  if (!nodeShown(node)) return;       // W03: note ngoài thư mục đang lọc — đừng bay tới khoảng trống
   const d = 150 + (node.__r || 3) * 10;
   const len = Math.hypot(node.x, node.y, node.z) || 1;
   const k = 1 + d / len;
@@ -680,6 +697,8 @@ export function initGraph() {
     .linkColor(linkColor)
     .linkWidth(linkWidth)
     .linkOpacity(0.85)
+    .nodeVisibility(nodeShown)
+    .linkVisibility(linkShown)
     .linkDirectionalParticles(l => S.particlesOn && linkActive(l) && !linkAux(l) ? 2 : 0)
     .linkDirectionalParticleSpeed(0.0038)
     .linkDirectionalParticleWidth(l => linkHot(l) ? 3.2 : 1.3)

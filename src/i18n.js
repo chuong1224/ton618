@@ -172,7 +172,7 @@ export const DICT = {
 
     /* --- panel: thống kê + tìm --- */
     'panel.toggle.tip': 'Ẩn/hiện bảng điều khiển',
-    'stats.tip': 'Đang sáng trên graph / tổng trong vault (khi có lọc — gồm cả lọc nhóm màu)',
+    'stats.tip': 'Đang sáng trên graph / tổng trong vault (khi có lọc — gồm cả lọc thư mục và nhóm màu)',
     'stats.notes': 'note',
     'stats.links': 'liên kết',
     'stats.files': 'file',
@@ -254,6 +254,9 @@ export const DICT = {
 
     /* --- panel: lọc + hiệu ứng + bố cục --- */
     'filter.h2': 'Lọc hiển thị',
+    'filter.folders': '📁 Thư mục (click để xem riêng)',
+    'filter.folders.tip': 'Click 1 thư mục để chỉ hiện note, file và tag của thư mục đó; click lại để hiện hết. Cây vault, ô tìm và Work Map vẫn mở được mọi note',
+    'filter.folders.root': 'Gốc vault',
     'filter.groups': '🎨 Nhóm màu note (click để lọc)',
     'filter.groups.tip': 'Click 1 nhóm để làm nổi bật — note nhóm khác và node tag/file MỜ ĐI (vẫn giữ vị trí trên graph, không gỡ)',
     'filter.tags': '🏷 Node tag trên graph',
@@ -616,7 +619,7 @@ export const DICT = {
     'layout.uni': 'Universe layout — arranged by the index tree: root at the centre, leaves orbiting their index',
 
     'panel.toggle.tip': 'Show/hide the control panel',
-    'stats.tip': 'Lit on the graph / total in the vault (when a filter is on — colour groups included)',
+    'stats.tip': 'Lit on the graph / total in the vault (when a filter is on — folder and colour groups included)',
     'stats.notes': 'notes',
     'stats.links': 'links',
     'stats.files': 'files',
@@ -691,6 +694,9 @@ export const DICT = {
     'heat.empty': 'No retrieval data yet.',
 
     'filter.h2': 'Display filters',
+    'filter.folders': '📁 Folders (click to isolate)',
+    'filter.folders.tip': 'Click a folder to show only its notes, files and tags; click again to show everything. The vault tree, search and Work Map still open any note',
+    'filter.folders.root': 'Vault root',
     'filter.groups': '🎨 Note colour groups (click to filter)',
     'filter.groups.tip': 'Click a group to spotlight it — notes of other groups and tag/file nodes DIM (they keep their position, nothing is removed)',
     'filter.tags': '🏷 Tag nodes on the graph',

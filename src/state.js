@@ -17,6 +17,8 @@ export const S = {
   vaultWarning: '',
   vaultMigrateLegacy: true,     // chỉ app vault được nhận state v1.58.x chưa có suffix
   selectedGroup: null,         // lọc nhóm màu (spotlight — dim, không gỡ)
+  selectedFolder: null,        // W03: lọc thư mục cấp một (ẩn hẳn khỏi hình, vẫn nằm trong layout)
+  folderIds: null,             // Set id được hiện theo selectedFolder; null = không lọc
   hoverNode: null,
   labelsOn: true,
   particlesOn: true,

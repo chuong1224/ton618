@@ -3,7 +3,8 @@
 import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, deAccent, GROUP_ORDER,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
-import { applyFilters, refreshAllNodes, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster } from './graph.js';
+import { applyFilters, refreshAllNodes, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder } from './graph.js';
+import { folderCounts, ROOT_FOLDER } from './folder-filter.js';
 import { pulses, agentFlow, endAgentFlow } from './effects.js';
 import { pollChains, addFeedEvent } from './activity.js';
 import { pollHeat, setHeatScope } from './heat.js';
@@ -16,6 +17,7 @@ import { buildTree } from './finder.js';
 const EXT_ON_STORAGE_KEY = 'kbgraph3d.extOn.v1';
 const TAG_OFF_STORAGE_KEY = 'kbgraph3d.tagOff.v1';      // 🏷 tag ĐÃ TẮT (lưu phía tắt — xem ghi chú dưới)
 const GROUP_STORAGE_KEY = 'kbgraph3d.group.v1';         // nhóm màu đang spotlight (legend)
+const FOLDER_STORAGE_KEY = 'kbgraph3d.folder.v1';       // W03: thư mục đang lọc
 const CLUSTER_STORAGE_KEY = 'kbgraph3d.clusterOn.v1';   // V1: 🧲 gom cụm nhóm màu
 
 export function restoreClusterFromStorage() {
@@ -77,6 +79,20 @@ export function restoreGroupFromStorage() {
   try {
     const g = vaultStoreGet(GROUP_STORAGE_KEY);
     if (g && S.all.nodes.some(n => n.kind === 'note' && n.group === g)) S.selectedGroup = g;
+  } catch (e) {}
+}
+
+/* W03: thư mục đang lọc cũng nhớ, cùng luật với nhóm màu (thư mục đã mất thì bỏ lọc). */
+function saveFolderToStorage() {
+  try {
+    if (S.selectedFolder) vaultStoreSet(FOLDER_STORAGE_KEY, S.selectedFolder);
+    else vaultStoreRemove(FOLDER_STORAGE_KEY);
+  } catch (e) {}
+}
+export function restoreFolderFromStorage() {
+  try {
+    const f = vaultStoreGet(FOLDER_STORAGE_KEY);
+    if (f && folderCounts(S.all.nodes).some(([name]) => name === f)) S.selectedFolder = f;
   } catch (e) {}
 }
 
@@ -208,6 +224,28 @@ function buildExtChips() {
     wrap.appendChild(el);
   });
 }
+function buildFolderChips() {
+  const wrap = $('folderchips'); wrap.innerHTML = '';
+  const counts = folderCounts(S.all.nodes);
+  if (S.selectedFolder && !counts.some(([f]) => f === S.selectedFolder)) { S.selectedFolder = null; saveFolderToStorage(); }
+  const sync = () => [...wrap.children].forEach(c => {
+    const on = !S.selectedFolder || c.dataset.folder === S.selectedFolder;
+    c.classList.toggle('on', on);
+    c.classList.toggle('off', !on);
+    c.setAttribute('aria-pressed', String(c.dataset.folder === S.selectedFolder));
+  });
+  counts.forEach(([f, c]) => {
+    const el = chip(`${f === ROOT_FOLDER ? tr('filter.folders.root') : f} · ${c}`, '#8fefff', true, () => {
+      S.selectedFolder = S.selectedFolder === f ? null : f;
+      saveFolderToStorage();
+      sync();
+      applyFolder();
+    });
+    el.dataset.folder = f;
+    wrap.appendChild(el);
+  });
+  sync();
+}
 export function buildUI() {
   const groups = new Map();
   S.all.nodes.filter(n => n.kind === 'note').forEach(n => groups.set(n.group, (groups.get(n.group) || 0) + 1));
@@ -235,6 +273,7 @@ export function buildUI() {
   });
   syncLegend();
 
+  buildFolderChips();
   buildTagChips();
   buildExtChips();
   buildTree();     // cây vault (Finder) — rebuild cùng nhịp refreshData khi vault đổi
