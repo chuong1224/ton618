@@ -71,7 +71,8 @@ export function islandsOff() {
 }
 
 /* ---------- mỗi khung hình (fxLoop gọi) ----------
-   Tên đảo luôn cỡ chữ cố định và nằm sát trên đỉnh đảo THEO MÀN HÌNH, nên không đè đảo phía sau.
+   Tên đảo nằm sát trên đỉnh đảo THEO MÀN HÌNH nên không đè đảo phía sau. Cỡ chữ cố định; cửa sổ hẹp hay
+   lùi xa làm bản đồ nhỏ lại thì chữ nhỏ theo, tối thiểu 11 px, không thì các tên chồng lên nhau.
    Nhãn note chỉ hiện khi đủ lớn để đọc: ở xa, 300 nhãn chỉ còn là vạch mờ dưới mỗi note. */
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3();
 export function updateIslands() {
@@ -92,7 +93,8 @@ export function updateIslands() {
     }
     s.visible = S.labelsOn && depth > 1 && top > -Infinity;
     if (!s.visible) continue;
-    const h = size * depth / px;
+    const unit = px / depth;            // 1 đơn vị ở chỗ đảo bằng bao nhiêu px
+    const h = Math.max(11, size * Math.min(1, unit / 0.42)) / unit;
     s.scale.set(h * wide, h, 1);
     s.position.copy(eye).addScaledVector(Z, -depth).addScaledVector(X, side).addScaledVector(Y, top * depth + h * 0.12);
     s.material.opacity = clamp01((depth - I.r * 1.5 - 100) / 250) * (lit ? 1 : 0.15);
