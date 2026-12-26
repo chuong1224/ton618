@@ -3,7 +3,7 @@
 import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
-import { applyFilters, refreshAllNodes, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder } from './graph.js';
+import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder } from './graph.js';
 import { folderCounts, ROOT_FOLDER } from './folder-filter.js';
 import { pulses, agentFlow, endAgentFlow } from './effects.js';
 import { pollChains, addFeedEvent } from './activity.js';
@@ -354,7 +354,7 @@ export function buildUI() {
   sw('sw-rotate', on => { S.Graph.controls().autoRotate = on; });
   sw('sw-follow', () => {});
   sw('sw-labels', on => { S.labelsOn = on; S.data.nodes.forEach(applyNodeState); });
-  sw('sw-particles', () => { S.particlesOn = $('sw-particles').classList.contains('on'); S.Graph.linkDirectionalParticles(S.Graph.linkDirectionalParticles()); });
+  sw('sw-particles', () => { S.particlesOn = $('sw-particles').classList.contains('on'); refreshLinkStyles(); });
   sw('sw-trails', on => { S.trailsOn = on; if (S.trailGroup) S.trailGroup.visible = on; });
   sw('sw-cluster', on => {
     setCluster(on);

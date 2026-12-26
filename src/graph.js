@@ -9,6 +9,7 @@ import { heatActive, heatNorm } from './heat.js';
 import { openReader } from './reader.js';
 import { openFileActions } from './file-actions.js';
 import { shownIds } from './folder-filter.js';
+import { initLinkBatch, markLinksDirty } from './link-batch.js';
 
 /* ---------- node 3D object (theo kind) ---------- */
 export function nodeObject(node) {
@@ -49,7 +50,7 @@ export const nodeShown = x => !S.folderIds || S.folderIds.has(idOf(x));
 const linkShown = l => nodeShown(l.source) && nodeShown(l.target);
 export function applyFolder() {
   S.folderIds = shownIds(S.data, S.selectedFolder);
-  S.Graph.nodeVisibility(nodeShown).linkVisibility(linkShown);
+  S.Graph.nodeVisibility(nodeShown);
   refreshAllNodes();
   updateStats();
   // Thư viện dựng lại object ở nhịp digest kế tiếp — đợi rồi mới đo khung để camera ôm đúng phần đang hiện
@@ -92,11 +93,7 @@ export function applyNodeState(n) {
   if (n.__label) n.__label.visible = S.labelsOn && on && (vf ? true : (!ha || hn > 0.15));
 }
 export function refreshAllNodes() { S.data.nodes.forEach(applyNodeState); refreshLinkStyles(); }
-export function refreshLinkStyles() {
-  S.Graph.linkColor(S.Graph.linkColor());
-  S.Graph.linkWidth(S.Graph.linkWidth());
-  S.Graph.linkDirectionalParticles(S.Graph.linkDirectionalParticles());
-}
+export const refreshLinkStyles = markLinksDirty;
 
 /* ---------- link accessors ---------- */
 export const linkActive = l => nodeActive(l.source) && nodeActive(l.target);
@@ -131,6 +128,7 @@ export function applyFilters() {
   if (S.mode === 'uni') uniRefresh(); // U2: cây/target theo data mới + node mới sinh tại target
   softDecay();                        // V4a: reheat do lọc phải ÊM — node cũ đứng yên
   S.Graph.graphData(S.data);
+  refreshLinkStyles();
   updateStats();
 }
 export function updateStats() {
@@ -694,15 +692,8 @@ export function initGraph() {
       : `<div class="tt-title">${esc(n.name)}</div>` +
         (n.summary ? `<div class="tt-sum">${esc(n.summary)}</div>` : '') +
         (n.tags.length ? `<div class="tt-tags">#${n.tags.map(esc).join(' · #')}</div>` : ''))
-    .linkColor(linkColor)
-    .linkWidth(linkWidth)
-    .linkOpacity(0.85)
     .nodeVisibility(nodeShown)
-    .linkVisibility(linkShown)
-    .linkDirectionalParticles(l => S.particlesOn && linkActive(l) && !linkAux(l) ? 2 : 0)
-    .linkDirectionalParticleSpeed(0.0038)
-    .linkDirectionalParticleWidth(l => linkHot(l) ? 3.2 : 1.3)
-    .linkDirectionalParticleColor(l => linkHot(l) ? '#ffffff' : ((l.source && l.source.color) || '#04d9ff'))
+    .linkVisibility(false)                        // W05: thư viện chỉ giữ link cho vật lý, hình do link-batch.js vẽ
     .onNodeClick(n => {
       // Ư3.1: click đúp (≤400ms, cùng node) = thả ghim node đã kéo tay — kéo là cách DUY NHẤT tạo ghim
       const now = performance.now();
@@ -715,6 +706,11 @@ export function initGraph() {
     .onNodeHover(n => { S.hoverNode = n || null; refreshLinkStyles(); document.body.style.cursor = n ? 'pointer' : 'default'; })
     .onNodeDragEnd(n => { n.fx = n.x; n.fy = n.y; n.fz = n.z; })
     .graphData(S.data);
+  initLinkBatch({
+    shown: linkShown, color: linkColor, width: linkWidth,
+    flowing: l => S.particlesOn && linkActive(l) && !linkAux(l),
+    particle: l => linkHot(l) ? { color: '#ffffff', width: 3.2 } : { color: l.source.color || '#04d9ff', width: 1.3 },
+  });
 
   // File mồ côi (degree 0, không dây neo) chỉ chịu lực đẩy -> trôi mãi ra rìa.
   // Lực hút nhẹ về tâm giữ chúng lơ lửng bên trong không gian graph.

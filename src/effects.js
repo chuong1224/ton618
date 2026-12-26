@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { S, byId, adjacency, linkKey, COLORS } from './state.js';
 import { glowSprite, glowTexture, ringTexture, streakTexture } from './sprites.js';
 import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp } from './graph.js';
+import { emitParticle } from './link-batch.js';
 import { heatActive } from './heat.js';
 import { agentColor } from './activity.js';
 
@@ -59,7 +60,7 @@ export function agentHit(node, type, demo) {
   const links = adjacency.get(node) || [];
   links.forEach((l, i) => {
     hotLinks.set(linkKey(l), performance.now() + 3200);
-    if (!linkAux(l)) for (let k = 0; k < 3; k++) setTimeout(() => S.Graph.emitParticle(l), i * 60 + k * 300);
+    if (!linkAux(l)) for (let k = 0; k < 3; k++) setTimeout(() => emitParticle(l), i * 60 + k * 300);
   });
   refreshLinkStyles();
   if (!demo) followFlyTo(node, 1300);
