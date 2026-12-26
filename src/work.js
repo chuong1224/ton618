@@ -8,7 +8,9 @@ import { $, esc, byId, focusInto, restoreFocus } from './state.js';
 import { tr } from './i18n.js';
 import { wsOpen } from './workspace.js';
 
+const POLL_MS = 4000;       // nhịp hỏi lại khi bản đồ hoặc section đang nhìn thấy (W711)
 let DB = null;              // dữ liệu /work lần fetch gần nhất
+let etag = '';              // dấu bản của DB — gửi lại để server trả 304 khi chưa đổi
 let readyOnly = false;      // bộ lọc "chỉ việc làm ngay được"
 
 const BUCKET_LABEL = {
@@ -146,21 +148,53 @@ function drawEdges() {
     '<path d="M0 0 L8 4 L0 8 z" fill="var(--cyan)"/></marker></defs>' + paths.join('');
 }
 
+/* Nạp /work vào DB. Trả true khi có bản MỚI, false khi server báo chưa đổi (304).
+   Vault không có Work Map → DB = null. Lỗi thì ném, DB cũ giữ nguyên. */
+async function load() {
+  const r = await fetch('/work', {
+    cache: 'no-store', headers: DB && etag ? { 'If-None-Match': etag } : {},
+  });
+  if (r.status === 304) return false;
+  if (r.status === 404) { DB = null; etag = ''; return true; }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const fresh = await r.json();
+  DB = fresh;
+  etag = r.headers.get('ETag') || '';
+  return true;
+}
+
+const mapOpen = () => $('workmap').classList.contains('show');
+
+function show() {
+  if (DB) { render(); return; }
+  $('wm-sum').textContent = '';
+  $('wm-graph').innerHTML = `<div class="wm-empty">${tr('work.none.long')} ` +
+    `(<code>Vault Operation/Work Map</code>).</div>`;
+}
+
+/* Vẽ lại khi người dùng ĐANG xem: giữ chỗ cuộn và focus bàn phím (bộ lọc nằm ở readyOnly). */
+function showInPlace() {
+  const wrap = $('wm-graph');
+  const { scrollTop, scrollLeft } = wrap;
+  const at = document.activeElement;
+  const focusId = at && wrap.contains(at) ? at.dataset.id : '';
+  show();
+  wrap.scrollTop = scrollTop;
+  wrap.scrollLeft = scrollLeft;
+  if (focusId) {
+    const same = [...wrap.querySelectorAll('.wm-node')].find(el => el.dataset.id === focusId);
+    (same || $('wm-ready')).focus({ preventScroll: true });   // việc vừa đóng: focus không rơi ra ngoài hộp
+  }
+}
+
 export async function openWorkMap() {
   $('workmap').classList.add('show');
   focusInto($('wm-box'), '#wm-ready');
   if (!DB) $('wm-graph').innerHTML = `<div class="wm-empty">${tr('work.loading2')}</div>`;
   try {
-    const r = await fetch('/work', { cache: 'no-store' });
-    if (r.status === 404) {
-      $('wm-sum').textContent = '';
-      $('wm-graph').innerHTML = `<div class="wm-empty">${tr('work.none.long')} ` +
-        `(<code>Vault Operation/Work Map</code>).</div>`;
-      return;
-    }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    DB = await r.json();
-    render();
+    await load();
+    show();
+    showCount();
   } catch (e) {
     $('wm-graph').innerHTML = `<div class="wm-empty">${tr('work.err', { e: esc(String(e)) })}</div>`;
   }
@@ -168,7 +202,11 @@ export async function openWorkMap() {
 
 export function closeWorkMap() { $('workmap').classList.remove('show'); restoreFocus(); }
 
-export function initWorkMap() {
+/* sectionSeen: section Work Map trong bảng bên có đang nhìn thấy không (main.js đưa vào). */
+export function initWorkMap(sectionSeen) {
+  const tick = () => { if (!document.hidden && (mapOpen() || sectionSeen())) pollWorkCount(); };
+  setInterval(tick, POLL_MS);
+  document.addEventListener('visibilitychange', tick);
   $('wm-open').onclick = () => openWorkMap();
   $('wm-x').onclick = closeWorkMap;
   $('workmap').onclick = ev => { if (ev.target === $('workmap')) closeWorkMap(); };  // click nền mờ = đóng
@@ -187,16 +225,25 @@ export function initWorkMap() {
   window.addEventListener('resize', () => { if (DB && $('workmap').classList.contains('show')) drawEdges(); });
 }
 
-/* Số tóm tắt cho section trong panel — gọi lúc boot, không mở overlay. */
+/* Số tóm tắt cho section trong panel. */
+function showCount() {
+  if (!DB) { $('wm-mini').textContent = tr('work.none'); return; }
+  const c = DB.counts || {};
+  $('wm-mini').innerHTML = tr('work.mini', { n: `<b>${c.ready || 0}</b>` }) + ' · ' +
+    tr('work.mini.waiting', { n: (c.waiting_dep || 0) + (c.waiting_gate || 0) });
+}
+
+/* Hỏi lại /work: lúc boot, lúc mở section, và theo nhịp POLL_MS. Bản đồ đang mở mà có bản
+   mới thì vẽ lại tại chỗ. Lỗi (vd đọc trúng lúc work.json đang ghi dở) thì bản đồ giữ
+   nội dung cũ, lượt sau hỏi lại. */
 export async function pollWorkCount() {
+  if (pollWorkCount._busy) return;             // lượt trước chưa về thì không bắn chồng (W676)
+  pollWorkCount._busy = true;
   try {
-    const r = await fetch('/work', { cache: 'no-store' });
-    if (!r.ok) { $('wm-mini').textContent = tr('work.none'); return; }
-    DB = await r.json();
-    const c = DB.counts || {};
-    $('wm-mini').innerHTML = tr('work.mini', { n: `<b>${c.ready || 0}</b>` }) + ' · ' +
-      tr('work.mini.waiting', { n: (c.waiting_dep || 0) + (c.waiting_gate || 0) });
+    const changed = await load();
+    showCount();
+    if (changed && mapOpen()) showInPlace();
   } catch (e) {
     $('wm-mini').textContent = tr('work.mini.err');
-  }
+  } finally { pollWorkCount._busy = false; }
 }

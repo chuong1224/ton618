@@ -65,7 +65,7 @@ async function boot() {
   initFinder();                   // giai đoạn 2 Vault Cockpit: cây vault + quick switcher Ctrl+P
   initFileActions();              // W173: menu mở/reveal/xem attachment dùng chung
   initCockpit();                  // giai đoạn 3 Vault Cockpit: thanh tua ngày + dashboard hiệu quả
-  initWorkMap();                    // Work Map: cây việc đang mở (/work — registry sống trong vault)
+  initWorkMap(() => sectVisible('work'));   // Work Map: cây việc đang mở (/work); tự hỏi lại khi đang nhìn thấy (W711)
   pollWorkCount();                // số tóm tắt cho section panel (không mở overlay)
   initInsight();                  // 🩺 Sức khoẻ vault (/insight — W10)
   initIntegrity();                // 🧪 Toàn vẹn vault (/integrity — W11), cùng section 🩺

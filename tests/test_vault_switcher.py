@@ -184,6 +184,27 @@ try:
     work_status, work = get_json(base + "/work")
     check("5 Work Map dung engine app tin cay", work_status == 200 and work.get("items") == [], work)
     check("5 khong import work.py cua vault duoc chon", not os.path.exists(sentinel), sentinel)
+
+    # W711: ban do dang mo hoi lai 4 giay mot lan. Chua doi -> 304 rong; registry doi ->
+    # 200 mang viec moi. Server quen so dau ban (luon 304) thi ban do dung yen nhu cu.
+    def hoi_work(tag=None):
+        req = urllib.request.Request(base + "/work", headers={"If-None-Match": tag} if tag else {})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.headers.get("ETag"), r.read()
+        except urllib.error.HTTPError as exc:      # urllib coi 304 la loi
+            return exc.code, exc.headers.get("ETag"), exc.read()
+    _, tag, _ = hoi_work()
+    lan_hai = hoi_work(tag)
+    check("5 W711 Work Map chua doi: hoi lai nhan 304 rong",
+          bool(tag) and lan_hai[0] == 304 and lan_hai[2] == b"", (tag, lan_hai))
+    registry = os.path.join(work_dir, "work.json")
+    with open(registry, "w", encoding="utf-8") as f:
+        json.dump({"agents": [], "gates": [], "groups": [], "items": [{"id": "moi"}]}, f)
+    os.utime(registry, (time.time() + 5, time.time() + 5))   # khong phu thuoc do min dong ho file
+    doi = hoi_work(tag)
+    check("5 W711 Work Map doi: hoi lai bang dau cu nhan 200 + viec moi + dau moi",
+          doi[0] == 200 and json.loads(doi[2]).get("items") == [{"id": "moi"}] and doi[1] != tag, doi)
     with urllib.request.urlopen(base + "/asset?path=Unsafe.svg", timeout=5) as asset:
         asset_csp = asset.headers.get("Content-Security-Policy", "")
         asset_nosniff = asset.headers.get("X-Content-Type-Options", "")

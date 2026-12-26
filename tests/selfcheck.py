@@ -86,7 +86,8 @@ UNIT_FILES = ("test_p1.py", "test_p3.py", "test_p4.py", "test_p5.py", "test_read
               "test_finder.py", "test_cockpit.py", "test_journal.py", "test_insight.py",
               "test_integrity.py", "test_onboarding.py", "test_i18n.py",
               "test_launcher.py", "test_reload.py", "test_update.py",
-              "test_vault_switcher.py", "test_selfcheck.py", "test_folder_filter.py")
+              "test_vault_switcher.py", "test_selfcheck.py", "test_folder_filter.py",
+              "test_work_map.py")
 SLOW_FILES = ("test_p2.py",)                         # chi chay khi --slow
 
 

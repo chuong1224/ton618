@@ -129,17 +129,21 @@ _workmap_cache = {"key": None, "data": None}
 
 
 def workmap_export():
-    """Bản đồ việc đã phân loại, hoặc None nếu vault này không có Work Map.
+    """(bản đồ việc đã phân loại, etag), hoặc None nếu vault này không có Work Map.
 
-    Cache theo mtime của engine tin cậy + registry active — sửa work.json là F5 thấy
-    ngay, không phải restart server (cùng tinh thần /src/* đọc thẳng đĩa).
+    Cache theo mtime của engine tin cậy + registry active — sửa work.json là lượt hỏi
+    kế thấy ngay, không phải restart server (cùng tinh thần /src/* đọc thẳng đĩa).
+    Etag trả CÙNG data của chính lượt này (W711): đọc lại từ cache sau khi luồng khác
+    vừa cập nhật thì data cũ mang etag mới, UI sẽ tưởng mình đã có bản mới nhất.
     """
     registry = os.path.join(WORKMAP_DIR, "work.json")
     if not (os.path.isfile(WORKMAP_ENGINE) and os.path.isfile(registry)):
         return None
     key = (os.path.getmtime(WORKMAP_ENGINE), os.path.getmtime(registry))
-    if _workmap_cache["key"] == key:
-        return _workmap_cache["data"]
+    etag = '"%r-%r"' % key
+    cached = dict(_workmap_cache)
+    if cached["key"] == key:
+        return cached["data"], etag
     spec = importlib.util.spec_from_file_location("kb_workmap", WORKMAP_ENGINE)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -147,7 +151,7 @@ def workmap_export():
         cfg = json.load(f)
     data = mod.export_data(cfg)
     _workmap_cache.update(key=key, data=data)
-    return data
+    return data, etag
 
 MIME = {".html": "text/html; charset=utf-8",
         ".js": "text/javascript; charset=utf-8",
@@ -1100,17 +1104,23 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/work":
             # Work Map — xem workmap_export(). Lỗi registry/engine trả 500 kèm
-            # thông điệp để UI hiện thẳng, đừng nuốt im.
+            # thông điệp để UI hiện thẳng, đừng nuốt im. UI hỏi lại 4 giây một lần khi
+            # bản đồ đang mở (W711): chưa đổi thì 304 rỗng thay vì cả registry (~1,4 MB).
             try:
-                data = workmap_export()
+                found = workmap_export()
             except Exception as exc:                              # noqa: BLE001
                 self._send(500, json.dumps({"error": str(exc)},
                                            ensure_ascii=False).encode("utf-8"))
                 return
-            if data is None:
+            if found is None:
                 self._send(404, b'{"error":"vault nay khong co work map"}')
                 return
-            self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+            data, etag = found
+            if self.headers.get("If-None-Match") == etag:
+                self._send(304, b"", headers={"ETag": etag})
+                return
+            self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"),
+                       headers={"ETag": etag})
             return
 
         if path == "/note":
