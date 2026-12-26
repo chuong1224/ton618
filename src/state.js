@@ -1,10 +1,14 @@
 /* state.js — state chia sẻ giữa các module + hằng số + util nhỏ.
    Quy ước: biến bị GÁN LẠI từ nhiều module nằm trong S (ES module không cho
    gán vào binding import); collection (Map/Set) gán 1 lần thì export thẳng. */
+import { tr } from './i18n.js';
 
 export const COLORS = { read: '#04d9ff', search: '#f9f871', edit: '#ff2e97' };
 export const ICONS  = { read: '👁', search: '🔎', edit: '✏️' };
 export const GROUP_ORDER = ['Index / MOC','Vault Operation','Research','Ngoại Trang','Server Nhàn Rỗi','Hoài Niệm','Tra Cứu','Personal','JXM Khác','Skill','Khác'];
+/* Tên nhóm màu là dữ liệu của vault nên giữ nguyên. Riêng "Khác" là chữ app tự đặt cho note không thuộc
+   nhóm nào — W09 cho nó hiện to thành tên đảo, nên bản EN phải dịch. */
+export const groupName = g => (g === 'Khác' ? tr('group.other') : g);
 
 export const S = {
   Graph: null,                 // instance ForceGraph3D (window.__G trỏ vào đây)
@@ -28,7 +32,8 @@ export const S = {
   trailsOn: true,
   ambientOn: true,             // Ư6.2: sao băng nền khi nhàn rỗi
   heatMode: false,             // heatmap tần suất đang bật
-  clusterOn: false,            // V1: 🧲 gom cụm theo nhóm màu (lực groupPull, mặc định TẮT)
+  clusterOn: true,             // 🧲 mỗi nhóm màu một đảo (W09: mặc định BẬT)
+  islands: null,               // kết quả buildIslands khi 🧲 đang chạy (targets/đảo/bông); null = không ở chế độ đảo
   mode: 'bung',                // preset bố cục đang chạy: 'bung' | 'calm' | 'uni' (U2 — 🪐 Vũ Trụ)
   universe: null,              // kết quả buildUniverse khi 🪐 bật (targets/cây/bán kính — probe U3 dùng)
 };

@@ -1,9 +1,9 @@
 /* ui.js — dải 4 nút + bảng điều khiển: chip/lọc, section gập/mở + persist, demo hiệu ứng,
    refreshData khi vault đổi. (Card thông tin cũ đã thay bằng reader.js — giai đoạn 1.) */
-import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER,
+import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER, groupName,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
-import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder } from './graph.js';
+import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder, fitAll } from './graph.js';
 import { folderCounts, ROOT_FOLDER } from './folder-filter.js';
 import { pulses, agentFlow, endAgentFlow } from './effects.js';
 import { pollChains, addFeedEvent } from './activity.js';
@@ -17,14 +17,12 @@ const EXT_ON_STORAGE_KEY = 'kbgraph3d.extOn.v1';
 const TAG_OFF_STORAGE_KEY = 'kbgraph3d.tagOff.v1';      // 🏷 tag ĐÃ TẮT (lưu phía tắt — xem ghi chú dưới)
 const GROUP_STORAGE_KEY = 'kbgraph3d.group.v1';         // nhóm màu đang spotlight (legend)
 const FOLDER_STORAGE_KEY = 'kbgraph3d.folder.v1';       // W03: thư mục đang lọc
-const CLUSTER_STORAGE_KEY = 'kbgraph3d.clusterOn.v1';   // V1: 🧲 gom cụm nhóm màu
+const CLUSTER_STORAGE_KEY = 'kbgraph3d.clusterOn.v2';   // 🧲 — v2 vì từ W09 là bố cục khác hẳn và mặc định BẬT
 
 export function restoreClusterFromStorage() {
-  // Gọi SAU buildUI (sw() đã gắn handler) — .click() để switch/aria/force đồng bộ một đường
-  try {
-    if (localStorage.getItem(CLUSTER_STORAGE_KEY) === 'on' && !$('sw-cluster').classList.contains('on'))
-      $('sw-cluster').click();
-  } catch (e) {}
+  // Gọi TRƯỚC physics() lần đầu: note sinh thẳng ở đảo của nó, mở app là thấy đúng bố cục ngay
+  try { S.clusterOn = localStorage.getItem(CLUSTER_STORAGE_KEY) !== 'off'; } catch (e) {}
+  $('sw-cluster').classList.toggle('on', S.clusterOn);
 }
 
 export function saveExtOnToStorage() {
@@ -188,7 +186,7 @@ function syncMapbar() {
   const byData = (box, key, val) => [...$(box).children].find(c => c.dataset[key] === val);
   if (S.selectedFolder) add('📁 ' + tr('mapbar.folder', { name: S.selectedFolder === ROOT_FOLDER ? tr('filter.folders.root') : S.selectedFolder }),
     () => byData('folderchips', 'folder', '').click());
-  if (S.selectedGroup) add('🎨 ' + tr('mapbar.group', { name: S.selectedGroup }),
+  if (S.selectedGroup) add('🎨 ' + tr('mapbar.group', { name: groupName(S.selectedGroup) }),
     () => byData('legend', 'group', S.selectedGroup).click());
 }
 
@@ -311,7 +309,7 @@ export function buildUI() {
   });
   GROUP_ORDER.filter(g => groups.has(g)).forEach(g => {
     const color = S.all.nodes.find(n => n.group === g).color;
-    const el = chip(`${g} · ${groups.get(g)}`, color, true, () => {
+    const el = chip(`${groupName(g)} · ${groups.get(g)}`, color, true, () => {
       S.selectedGroup = S.selectedGroup === g ? null : g;
       saveGroupToStorage();
       syncLegend();
@@ -371,19 +369,19 @@ export function buildUI() {
   $('sl-neon').oninput = e => setNeon(e.target.value / 100);
 
   // U2: physics() tự toggle class .on cho CẢ 3 nút (một nguồn sự thật); 🪐 khoá switch 🧲
-  // trong lúc bật (orbitPull với groupPull tranh tâm cụm) — cờ clusterOn user giữ nguyên
+  // trong lúc bật (hai bố cục tranh chỗ đứng của note) — cờ clusterOn user giữ nguyên
   const syncClusterLock = () => {
     const el = $('sw-cluster'), lock = S.mode === 'uni';
     el.classList.toggle('disabled', lock);
     el.setAttribute('aria-disabled', lock);
     el.title = lock ? tr('fx.cluster.uni') : '';
   };
-  const preset = mode => { physics(mode); syncClusterLock(); };
+  const preset = mode => { physics(mode); syncClusterLock(); if (S.islands) fitAll(1200); };
   $('ph-bung').onclick = () => preset('bung');
   $('ph-calm').onclick = () => preset('calm');
   $('ph-uni').onclick = () => preset('uni');
   $('ph-fit').onclick = () => {
-    S.Graph.zoomToFit(1000, 70); pauseRotate();
+    fitAll(1000); pauseRotate();
   };
   $('ph-unpin').onclick = () => {
     // Ư3.1: gỡ mọi ghim tay trên TOÀN vault (all — node đang bị lọc ẩn cũng gỡ), reheat 1 lần

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { S, byId, adjacency, linkKey, COLORS } from './state.js';
 import { glowSprite, glowTexture, ringTexture, streakTexture } from './sprites.js';
 import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp } from './graph.js';
+import { updateIslands } from './islands.js';
 import { emitParticle } from './link-batch.js';
 import { heatActive } from './heat.js';
 import { agentColor } from './activity.js';
@@ -45,6 +46,7 @@ export function fxLoop(now) {
   // try/catch: 1 frame lỗi không được giết cả vòng lặp hiệu ứng (rAF không tự hồi)
   try {
   const fnow = performance.now();
+  updateIslands();
   updateVisits();
   updateTrails(fnow);
   updateSparks(fnow);

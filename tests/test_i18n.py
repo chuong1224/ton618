@@ -97,9 +97,9 @@ def strip_comments(t):
     return re.sub(r"(?m)//.*$", "", t)
 
 # Chuoi la DU LIEU cua vault (taxonomy nhom mau) hoac la CODE (bang chu cai) — co y KHONG dich:
-#   GROUP_ORDER/CLUSTER_FREE = ten nhom mau do chinh vault dat, dich la noi doi ve noi dung
+#   GROUP_ORDER = ten nhom mau do chinh vault dat, dich la noi doi ve noi dung
 #   deAccent = phep bo dau tieng Viet, chu 'đ' o day la thuat toan chu khong phai chu tren man hinh
-DATA_OK = ("GROUP_ORDER", "CLUSTER_FREE", "'Index / MOC'", "'Khác'", "deAccent = ")
+DATA_OK = ("GROUP_ORDER", "'Index / MOC'", "'Khác'", "deAccent = ")
 left = []
 for p in sorted(glob.glob(os.path.join(SRC, "*.js"))):
     name = os.path.basename(p)

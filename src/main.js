@@ -54,12 +54,12 @@ async function boot() {
   initUpdate();                   // W69: báo có bản mới trên repo (chỉ hỏi mạng khi đã được đồng ý)
   pollUpdate(true);               // 1 lượt lúc boot; server tự chặn theo consent + TTL 1 ngày
 
+  restoreClusterFromStorage();    // 🧲 — trước physics(): note sinh thẳng ở đảo của nó
   physics('bung', true);
   addStars();
   await addBloom();
   initWorkspace();                // giai đoạn 4 Vault Cockpit: tabs/pane + ghim + lịch sử đọc
   buildUI();                      // (buildTree bên trong render cả section Ghim/Gần đây)
-  restoreClusterFromStorage();    // V1: 🧲 gom cụm nhóm màu — nhớ lần bật cuối (mặc định TẮT)
   initDemo();
   initReader();                   // giai đoạn 1 Vault Cockpit: panel đọc note
   initFinder();                   // giai đoạn 2 Vault Cockpit: cây vault + quick switcher Ctrl+P
