@@ -3,7 +3,7 @@
 import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER, groupName,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
-import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, setCluster, applyFolder, fitAll } from './graph.js';
+import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, applyFolder, fitAll } from './graph.js';
 import { folderCounts, ROOT_FOLDER } from './folder-filter.js';
 import { pulses, agentFlow, endAgentFlow } from './effects.js';
 import { pollChains, addFeedEvent } from './activity.js';
@@ -17,13 +17,6 @@ const EXT_ON_STORAGE_KEY = 'kbgraph3d.extOn.v1';
 const TAG_OFF_STORAGE_KEY = 'kbgraph3d.tagOff.v1';      // 🏷 tag ĐÃ TẮT (lưu phía tắt — xem ghi chú dưới)
 const GROUP_STORAGE_KEY = 'kbgraph3d.group.v1';         // nhóm màu đang spotlight (legend)
 const FOLDER_STORAGE_KEY = 'kbgraph3d.folder.v1';       // W03: thư mục đang lọc
-const CLUSTER_STORAGE_KEY = 'kbgraph3d.clusterOn.v2';   // 🧲 — v2 vì từ W09 là bố cục khác hẳn và mặc định BẬT
-
-export function restoreClusterFromStorage() {
-  // Gọi TRƯỚC physics() lần đầu: note sinh thẳng ở đảo của nó, mở app là thấy đúng bố cục ngay
-  try { S.clusterOn = localStorage.getItem(CLUSTER_STORAGE_KEY) !== 'off'; } catch (e) {}
-  $('sw-cluster').classList.toggle('on', S.clusterOn);
-}
 
 export function saveExtOnToStorage() {
   try { vaultStoreSet(EXT_ON_STORAGE_KEY, JSON.stringify([...extOn])); } catch (e) {}
@@ -354,29 +347,14 @@ export function buildUI() {
   sw('sw-labels', on => { S.labelsOn = on; S.data.nodes.forEach(applyNodeState); });
   sw('sw-particles', () => { S.particlesOn = $('sw-particles').classList.contains('on'); refreshLinkStyles(); });
   sw('sw-trails', on => { S.trailsOn = on; if (S.trailGroup) S.trailGroup.visible = on; });
-  sw('sw-cluster', on => {
-    setCluster(on);
-    try { localStorage.setItem(CLUSTER_STORAGE_KEY, on ? 'on' : 'off'); } catch (e) {}
-  });
-  // U2: 🪐 khoá 🧲 — chặn cả chuột lẫn Enter/Space (keydown gọi el.click() nên
-  // pointer-events:none trong CSS không đủ); bọc NGOÀI handler sw() để chặn TRƯỚC toggle class
-  const swClusterRaw = $('sw-cluster').onclick;
-  $('sw-cluster').onclick = () => { if (S.mode !== 'uni') swClusterRaw(); };
   sw('sw-ambient', on => { S.ambientOn = on; });
   sw('sw-heat', on => { S.heatMode = on; if (on) pollHeat(); refreshAllNodes(); });
   $('heat-window').onclick = () => setHeatScope('window');
   $('heat-all').onclick = () => setHeatScope('all');
   $('sl-neon').oninput = e => setNeon(e.target.value / 100);
 
-  // U2: physics() tự toggle class .on cho CẢ 3 nút (một nguồn sự thật); 🪐 khoá switch 🧲
-  // trong lúc bật (hai bố cục tranh chỗ đứng của note) — cờ clusterOn user giữ nguyên
-  const syncClusterLock = () => {
-    const el = $('sw-cluster'), lock = S.mode === 'uni';
-    el.classList.toggle('disabled', lock);
-    el.setAttribute('aria-disabled', lock);
-    el.title = lock ? tr('fx.cluster.uni') : '';
-  };
-  const preset = mode => { physics(mode); syncClusterLock(); if (S.islands) fitAll(1200); };
+  // physics() tự toggle class .on cho CẢ 3 nút (một nguồn sự thật)
+  const preset = mode => { physics(mode); if (S.islands) fitAll(1200); };
   $('ph-bung').onclick = () => preset('bung');
   $('ph-calm').onclick = () => preset('calm');
   $('ph-uni').onclick = () => preset('uni');
@@ -417,28 +395,26 @@ export async function refreshData() {
     // (phá đối xứng kẻo nhiều node mới chồng đúng một điểm); link ở đây là id chuỗi thô
     // từ server (chưa qua graphData nên chưa thành object). Không hàng xóm cũ → để
     // thư viện tự lo như trước. Đường êm V4a tự áp vì applyFilters() bên dưới.
-    // U2: 🪐 bật thì BỎ QUA heuristic này — uniRefresh trong applyFilters gán node mới
-    // sinh NGAY TẠI toạ độ mục tiêu tính từ cây (mạnh hơn: phủ cả node không hàng xóm).
-    if (S.mode !== 'uni') {
-      const fid = new Map(fresh.nodes.map(n => [n.id, n]));
-      const spawn = new Map();             // node mới → tổng toạ độ hàng xóm cũ có vị trí
-      const acc = (novo, o) => {
-        if (o.x === undefined) return;     // hàng xóm cũ nhưng chưa từng hiện (file đang ẩn)
-        let c = spawn.get(novo);
-        if (!c) spawn.set(novo, c = { x: 0, y: 0, z: 0, k: 0 });
-        c.x += o.x; c.y += o.y; c.z += o.z; c.k++;
-      };
-      for (const l of fresh.links) {
-        const s = fid.get(l.source), t = fid.get(l.target);
-        if (!s || !t) continue;
-        if (!pos.has(s.id) && pos.has(t.id)) acc(s, t);
-        if (!pos.has(t.id) && pos.has(s.id)) acc(t, s);
-      }
-      for (const [n, c] of spawn) {
-        n.x = c.x / c.k + (Math.random() * 16 - 8);
-        n.y = c.y / c.k + (Math.random() * 16 - 8);
-        n.z = c.z / c.k + (Math.random() * 16 - 8);
-      }
+    // 🪐 bật thì note và tag mới đã có chỗ riêng (retarget trong applyFilters), chỉ file mới cần bước này.
+    const fid = new Map(fresh.nodes.map(n => [n.id, n]));
+    const spawn = new Map();             // node mới → tổng toạ độ hàng xóm cũ có vị trí
+    const acc = (novo, o) => {
+      if (o.x === undefined) return;     // hàng xóm cũ nhưng chưa từng hiện (file đang ẩn)
+      if (S.mode === 'uni' && novo.kind !== 'file') return;
+      let c = spawn.get(novo);
+      if (!c) spawn.set(novo, c = { x: 0, y: 0, z: 0, k: 0 });
+      c.x += o.x; c.y += o.y; c.z += o.z; c.k++;
+    };
+    for (const l of fresh.links) {
+      const s = fid.get(l.source), t = fid.get(l.target);
+      if (!s || !t) continue;
+      if (!pos.has(s.id) && pos.has(t.id)) acc(s, t);
+      if (!pos.has(t.id) && pos.has(s.id)) acc(t, s);
+    }
+    for (const [n, c] of spawn) {
+      n.x = c.x / c.k + (Math.random() * 16 - 8);
+      n.y = c.y / c.k + (Math.random() * 16 - 8);
+      n.z = c.z / c.k + (Math.random() * 16 - 8);
     }
     S.all = fresh;
     buildUI();

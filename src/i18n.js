@@ -168,7 +168,7 @@ export const DICT = {
     'layout.fit': 'Toàn cảnh — thu toàn bộ graph vào khung hình',
     'layout.bung': 'Bố cục Bung — lực đẩy mạnh, không gian mở rộng',
     'layout.calm': 'Bố cục Calm — lực đẩy nhẹ, không gian gọn',
-    'layout.uni': 'Bố cục Vũ Trụ — xếp theo cây index: root làm tâm, lá quây quanh index',
+    'layout.uni': 'Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note quây quanh mục lục của nó; rê chuột vào note để thấy đường nối sang đảo khác',
 
     /* --- dải 4 nút + bảng + nhãn đang lọc + thống kê (W701) --- */
     'panel.close': 'Đóng bảng (Esc)',
@@ -281,9 +281,6 @@ export const DICT = {
     'fx.particles': 'Hạt chạy trên liên kết',
     'fx.trails': 'Vệt đường đi agent',
     'fx.ambient': 'Sao băng nền (khi nhàn rỗi)',
-    'fx.cluster': '🧲 Gom cụm nhóm màu',
-    'fx.cluster.tip': 'Mỗi nhóm màu là một đảo riêng có tên; trong đảo, note quây quanh mục lục của nó. Đường nối giữa hai đảo được làm mờ — rê chuột vào note để thấy rõ',
-    'fx.cluster.uni': '🪐 đang quy định tâm cụm — 🧲 mở lại khi rời Vũ Trụ',
     'layout.h2': 'Bố cục',
     'layout.unpin': '📌 Thả ghim tất cả',
     'layout.unpin.tip': 'Thả mọi node đã ghim sau khi kéo tay — layout tự sắp xếp lại',
@@ -624,7 +621,7 @@ export const DICT = {
     'layout.fit': 'Fit — bring the whole graph into view',
     'layout.bung': 'Spread layout — strong repulsion, roomy space',
     'layout.calm': 'Calm layout — gentle repulsion, compact space',
-    'layout.uni': 'Universe layout — arranged by the index tree: root at the centre, leaves orbiting their index',
+    'layout.uni': 'Universe layout — every colour group is a named island, notes gather around their index; hover a note to see its links to other islands',
 
     'panel.close': 'Close panel (Esc)',
     'rail.aria': 'Control panel',
@@ -729,9 +726,6 @@ export const DICT = {
     'fx.particles': 'Particles along links',
     'fx.trails': 'Agent trails',
     'fx.ambient': 'Ambient shooting stars (when idle)',
-    'fx.cluster': '🧲 Cluster by colour group',
-    'fx.cluster.tip': 'Every colour group becomes its own named island; inside it, notes gather around their index. Links between islands are dimmed — hover a note to see them',
-    'fx.cluster.uni': '🪐 is driving the layout — 🧲 returns when you leave Universe',
     'layout.h2': 'Layout',
     'layout.unpin': '📌 Release all pins',
     'layout.unpin.tip': 'Release every node you pinned by dragging — the layout rearranges itself',

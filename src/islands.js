@@ -1,4 +1,4 @@
-/* islands.js — W09: phần NHÌN của 🧲: tên đảo, nhãn theo khoảng cách, đường nối, khung camera.
+/* islands.js — W09: phần NHÌN của bố cục 🪐: tên đảo, nhãn theo khoảng cách, đường nối, khung camera.
    Chỗ đứng của từng note do cluster-layout.js tính, graph.js kéo node về đó. */
 import * as THREE from 'three';
 import { S, $, groupName } from './state.js';
@@ -46,7 +46,7 @@ function clearTitles() {
   for (const s of [...titles.children]) { titles.remove(s); s.material.map.dispose(); s.material.dispose(); }
 }
 export function islandsRefresh() {      // → Map(node → toạ độ đích), null khi vault chưa có note
-  S.islands = buildIslands(S.data, S.mode === 'calm' ? 0.7 : 1);
+  S.islands = buildIslands(S.data);
   clearTitles();
   if (!S.islands) return null;
   centerFree();
@@ -62,12 +62,13 @@ export function islandsRefresh() {      // → Map(node → toạ độ đích),
   }
   return S.islands.targets;
 }
-export function islandsOff() {
-  if (!S.islands) return;
+export function islandsOff() {          // → null: không node nào có chỗ quy định
+  if (!S.islands) return null;
   S.islands = null;
   clearTitles();
   S.Graph.camera().clearViewOffset(); shift = null;
   S.data.nodes.forEach(n => { if (n.__label) n.__label.material.opacity = 1; });
+  return null;
 }
 
 /* ---------- mỗi khung hình (fxLoop gọi) ----------

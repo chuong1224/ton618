@@ -32,10 +32,8 @@ export const S = {
   trailsOn: true,
   ambientOn: true,             // Ư6.2: sao băng nền khi nhàn rỗi
   heatMode: false,             // heatmap tần suất đang bật
-  clusterOn: true,             // 🧲 mỗi nhóm màu một đảo (W09: mặc định BẬT)
-  islands: null,               // kết quả buildIslands khi 🧲 đang chạy (targets/đảo/bông); null = không ở chế độ đảo
-  mode: 'bung',                // preset bố cục đang chạy: 'bung' | 'calm' | 'uni' (U2 — 🪐 Vũ Trụ)
-  universe: null,              // kết quả buildUniverse khi 🪐 bật (targets/cây/bán kính — probe U3 dùng)
+  islands: null,               // kết quả buildIslands khi 🪐 bật (chỗ đứng/đảo/bông); null = Bung / Calm
+  mode: 'uni',                 // bố cục đang chạy: 'uni' (🪐 Vũ Trụ — mặc định) | 'bung' | 'calm'
 };
 
 export const byId = new Map(), adjacency = new Map();

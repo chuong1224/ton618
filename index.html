@@ -24,7 +24,7 @@
 
 <div id="brand">
   <h1>TON618</h1>
-  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><span aria-hidden="true">📁</span><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button><span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.4.2</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
+  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><span aria-hidden="true">📁</span><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button><span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.5.0</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
 </div>
 
 <div id="sidebar">
@@ -47,9 +47,9 @@
 
 <div id="layout-fab" role="group" data-i18n-aria="layout.aria" aria-label="Bố cục đồ thị">
   <button class="btn" id="ph-fit" data-i18n-title="layout.fit" title="Toàn cảnh — thu toàn bộ graph vào khung hình">⌖</button>
-  <button class="btn on" id="ph-bung" data-i18n-title="layout.bung" title="Bố cục Bung — lực đẩy mạnh, không gian mở rộng">Bung</button>
+  <button class="btn" id="ph-bung" data-i18n-title="layout.bung" title="Bố cục Bung — lực đẩy mạnh, không gian mở rộng">Bung</button>
   <button class="btn" id="ph-calm" data-i18n-title="layout.calm" title="Bố cục Calm — lực đẩy nhẹ, không gian gọn">Calm</button>
-  <button class="btn" id="ph-uni" data-i18n-title="layout.uni" title="Bố cục Vũ Trụ — xếp theo cây index: root làm tâm, lá quây quanh index">🪐</button>
+  <button class="btn on" id="ph-uni" data-i18n-title="layout.uni" title="Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note quây quanh mục lục của nó; rê chuột vào note để thấy đường nối sang đảo khác">🪐</button>
 </div>
 
 <div id="panel" class="hidden" role="region" aria-labelledby="panel-title">
@@ -125,7 +125,6 @@
       <div class="row"><span data-i18n="fx.particles">Hạt chạy trên liên kết</span> <div class="sw on" id="sw-particles"></div></div>
       <div class="row"><span data-i18n="fx.trails">Vệt đường đi agent</span> <div class="sw on" id="sw-trails"></div></div>
       <div class="row"><span data-i18n="fx.ambient">Sao băng nền (khi nhàn rỗi)</span> <div class="sw on" id="sw-ambient"></div></div>
-      <div class="row" data-i18n-title="fx.cluster.tip" title="Mỗi nhóm màu là một đảo riêng có tên; trong đảo, note quây quanh mục lục của nó. Đường nối giữa hai đảo được làm mờ — rê chuột vào note để thấy rõ"><span data-i18n="fx.cluster">🧲 Gom cụm nhóm màu</span> <div class="sw on" id="sw-cluster"></div></div>
     </div>
   </div>
   <div class="sect" data-sect="layout" data-tab="settings">

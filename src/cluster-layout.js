@@ -1,4 +1,4 @@
-/* cluster-layout.js — W09: 🧲 xếp note thành ĐẢO, mỗi nhóm màu một đảo. Toán thuần, không chạm
+/* cluster-layout.js — W09: bố cục 🪐 xếp note thành ĐẢO, mỗi nhóm màu một đảo. Toán thuần, không chạm
    DOM/Three nên test được bằng Node; graph.js kéo node về chỗ, islands.js lo phần nhìn.
 
    Ba tầng: đảo (nhóm màu) → bông (một mục lục + note của nó) → note. Mọi bông nằm trên MỘT mặt phẳng
@@ -32,14 +32,14 @@ function* ends(data) {      // hai đầu của mỗi link dưới dạng node �
   }
 }
 
-/* ---------- cây mục lục (dùng chung cho 🪐 và 🧲) ----------
+/* ---------- cây mục lục ----------
    Cây index thật là DAG 2 CHIỀU (index con backlink "←" lên cha → MỌI index đều bị trỏ, tiêu chí root
    "không bị trỏ" phá sản khi probe) → root = index có folder NÔNG nhất ('/'); tie: degree lớn hơn, rồi id.
    FOLDER làm trọng tài cha chính: index nằm TRONG folder nó quản, note folder-per-note nằm dưới đó →
    cha của note = index có link tới nó + folder prefix DÀI nhất của folder note; không index nào link →
    index folder-prefix dài nhất. Cha của INDEX bắt buộc folder NGẮN HƠN HẲN → chuỗi cha giảm dần =
    CẤU TRÚC TỰ DIỆT CYCLE. Con sort theo id trước khi gán: cùng dữ liệu thì luôn cùng bố cục. */
-export function indexTree(data) {
+function indexTree(data) {
   const notes = data.nodes.filter(n => n.kind === 'note');
   const idxs = notes.filter(isIndex);
   if (!idxs.length) return null;
@@ -165,27 +165,26 @@ function pack(discs, weight, gap) {
 
 /* Bông hướng dương: note nhiều liên kết ở trong, ít liên kết ở ngoài; góc vàng nên không note nào che
    note nào. Bán kính làm tròn lên bội 6: thêm một note thường không làm cả bản đồ xếp lại. */
-function bloom(f, step) {
+function bloom(f) {
   f.leaves.sort((a, b) => (b.degree || 0) - (a.degree || 0) || byIdStr(a, b));
   let area = f.hub ? (noteRadius(f.hub) + 16) ** 2 : 0;
   f.at = f.leaves.map((n, i) => {
-    const own = Math.max(step, noteRadius(n) + 9) ** 2;
+    const own = Math.max(STEP, noteRadius(n) + 9) ** 2;
     const q = f.hub || i ? Math.sqrt(area + own / 2) : 0;
     area += own;
     return { x: q * Math.cos(i * GOLDEN), z: q * Math.sin(i * GOLDEN), q };
   });
-  f.edge = Math.max(step * 0.6, ...f.at.map(p => p.q));
-  f.r = Math.ceil((f.edge + step * 0.45) / 6) * 6;
+  f.edge = Math.max(STEP * 0.6, ...f.at.map(p => p.q));
+  f.r = Math.ceil((f.edge + STEP * 0.45) / 6) * 6;
 }
 
-/* Bố cục đầy đủ. `scale` < 1 = xếp sát hơn (Calm).
-   → { targets: Map(node → {x,y,z}), islandOf: Map(node → đảo), flowerOf: Map(note → bông), islands } */
-export function buildIslands(data, scale = 1) {
+/* Bố cục đầy đủ → { targets: Map(node → {x,y,z}), islandOf: Map(node → đảo), flowerOf: Map(note → bông), islands } */
+export function buildIslands(data) {
   const islands = split(data);
   if (!islands.length) return null;
   const targets = new Map(), islandOf = new Map(), flowerOf = new Map();
   for (const I of islands) for (const f of I.flowers) {
-    bloom(f, STEP * scale);
+    bloom(f);
     [f.hub, ...f.leaves].forEach(n => { if (n) { islandOf.set(n, I); flowerOf.set(n, f); } });
   }
   // Số đường nối giữa hai bông / hai đảo → hình nối nhiều nằm gần nhau; log2 để vài link mới không xáo bản đồ
@@ -198,8 +197,8 @@ export function buildIslands(data, scale = 1) {
     if (tag && flowerOf.has(n)) { if (!tagged.has(tag)) tagged.set(tag, []); tagged.get(tag).push(n); }
   }
   const count = tally(links), weight = (a, b) => Math.round(Math.log2(1 + (count.get(pair(a, b)) || 0)));
-  for (const I of islands) I.r = pack(I.flowers, weight, GAP_FLOWER * scale);
-  pack(islands, weight, GAP_ISLAND * scale);
+  for (const I of islands) I.r = pack(I.flowers, weight, GAP_FLOWER);
+  pack(islands, weight, GAP_ISLAND);
 
   for (const I of islands) {
     I.nodes = [];

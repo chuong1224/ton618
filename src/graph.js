@@ -10,7 +10,7 @@ import { openReader } from './reader.js';
 import { openFileActions } from './file-actions.js';
 import { shownIds } from './folder-filter.js';
 import { initLinkBatch, markLinksDirty } from './link-batch.js';
-import { indexTree, noteRadius } from './cluster-layout.js';
+import { noteRadius } from './cluster-layout.js';
 import { islandLink, islandsRefresh, islandsOff, frameIslands, fromAbove } from './islands.js';
 
 /* ---------- node 3D object (theo kind) ---------- */
@@ -131,7 +131,7 @@ export function visibleData() {
 export function applyFilters() {
   S.data = visibleData();
   indexData();
-  retarget();                         // 🪐 / 🧲: chỗ đứng theo data mới + node mới sinh tại chỗ của nó
+  retarget();                         // 🪐: chỗ đứng theo data mới + node mới sinh tại chỗ của nó
   softDecay();                        // V4a: reheat do lọc phải ÊM — node cũ đứng yên
   S.Graph.graphData(S.data);
   refreshLinkStyles();
@@ -179,17 +179,15 @@ const nodeDeg = x => ((x && typeof x === 'object') ? x : (byId.get(x) || {})).de
 export function physics(mode, first) {
   const bung = mode === 'bung';
   const uni = mode === 'uni';
-  const isl = !uni && S.clusterOn;    // W09: 🧲 chồng lên Bung/Calm, 🪐 thì nhường
   S.mode = mode;
   _bung = bung;
   // File node gần như không đẩy — kẻo 100+ ảnh nổ tung layout và văng ra xa
   // Note co giãn theo degree (V2): hệ số TÁI ĐỊNH TÂM quanh 1 (lá ~0.5, hub trần ×3) —
   // nếu mọi note cùng ≥1 (bản nháp 1+0.35√deg) là bơm phồng toàn cục, graph nổ ×2.4
-  // U2: 🪐 dùng bộ lực nhẹ của Calm (charge −45 / base 42) — orbitPull mới là chủ lực
-  // W09: 🧲 mỗi note đã có chỗ riêng, đẩy mạnh là xô nhau khỏi bông — chỉ giữ chút xíu cho đỡ cứng
+  // W09: 🪐 mỗi note đã có chỗ riêng, đẩy mạnh là xô nhau khỏi bông — chỉ giữ chút xíu cho đỡ cứng
   S.Graph.d3Force('charge').strength(n =>
     n.kind === 'file' ? -10
-      : isl ? -6
+      : uni ? -6
       : n.kind === 'tag' ? (bung ? -150 : -45)
       : (bung ? -150 : -45) * Math.min(Math.max(0.35 * Math.sqrt(n.degree || 0), 0.5), 3));
   S.Graph.d3Force('link').distance(l => {
@@ -201,39 +199,20 @@ export function physics(mode, first) {
     const k = 0.45 + 0.28 * Math.sqrt(Math.min(nodeDeg(l.source), nodeDeg(l.target)));
     return base * Math.min(Math.max(k, 0.7), 2.4);
   });
-  // U2: 🪐 phải ÁP ĐẢO link force — link và orbitPull cùng nhân alpha nên tỷ lệ lực
-  // không teo theo thời gian, để nguyên strength là node treo giữa đường (đo: sau 500
-  // tick còn cách target TB 595, tag bị note của nó ghì lại cách 1600). Khi 🪐: link
-  // note-note/tag chỉ còn trang trí — SCALE default ×0.05 chứ KHÔNG đặt phẳng 0.05
-  // (default d3 = 1/min(degree) tự chia đầu nhiều link; đặt phẳng thì node 36 link chịu
-  // lực CỘNG DỒN 1.8 — đo: tag #vault-operation bị ghì thành cân bằng bền cách target
-  // 1252, reheat bao nhiêu lần cũng về đúng chỗ đó). Link FILE giữ nguyên default
-  // (mây file phải bám note — chuẩn #11); rời 🪐 trả lại default đã lưu.
-  const linkF = S.Graph.d3Force('link');
+  // 🪐: orbitPull giữ note ở chỗ của nó. Link note–note và link tag thôi kéo, để nguyên là note bị ghì
+  // lửng lơ giữa đường. Link FILE giữ mặc định (mây file phải bám note — chuẩn #11). forceCenter của thư
+  // viện phải TẮT: nó dịch cả hệ về trọng tâm mỗi tick, mọi note lệch chỗ đúng một vector chung.
+  // Rời 🪐 thì trả lại cả hai như lúc đầu.
+  const linkF = S.Graph.d3Force('link'), isFile = x => nodeKind(x) === 'file';
   if (_linkStrength0 === null) _linkStrength0 = linkF.strength();
   if (_centerF0 === undefined) _centerF0 = S.Graph.d3Force('center');
   retarget();
-  if (uni || isl) {                   // bố cục có toạ độ đích: orbitPull là chủ lực
-    linkF.strength(l => {
-      const sk = nodeKind(l.source), tk = nodeKind(l.target);
-      if (sk === 'file' || tk === 'file') return _linkStrength0(l);  // mây file bám note — chuẩn #11
-      // U3 (chốt 19/07): tag TỰ DO tuyệt đối khi 🪐 — 0.05·default vẫn đủ
-      // ghì tag 36 link lơ lửng cách vành 236; cắt hẳn → tag nằm đúng vành (lệch 3.9)
-      // và note cũng bám target tốt hơn (59.7 → 34) vì hết bị tag kéo ngược
-      if (sk === 'tag' || tk === 'tag') return 0;
-      return isl ? 0 : 0.05 * _linkStrength0(l);
-    });
-    S.Graph.d3Force('center', null);  // xem chú thích _centerF0 — center kéo cả hệ lệch target
-    S.Graph.d3Force('orbitPull', orbitPull);
-  } else {
-    linkF.strength(_linkStrength0);
-    S.Graph.d3Force('orbitPull', null);
-    if (_centerF0) S.Graph.d3Force('center', _centerF0);
-  }
-  refreshLinkStyles();                // W09: đường nối 🧲 vẽ khác
+  linkF.strength(uni ? l => (isFile(l.source) || isFile(l.target) ? _linkStrength0(l) : 0) : _linkStrength0);
+  S.Graph.d3Force('center', uni ? null : _centerF0);
+  S.Graph.d3Force('orbitPull', uni ? orbitPull : null);
+  refreshLinkStyles();                // 🪐 vẽ đường nối khác
   restoreDecay();                     // V4b: Calm/🪐 đặc (velocityDecay 0.55) / Bung 0.4; huỷ soft window nếu đang treo
   if (!first) S.Graph.d3ReheatSimulation();
-  if (uni && !first) uniTransition(); // U2: cú bay vào vũ trụ cần cửa sổ alpha DÀI hơn reheat thường
   $('ph-bung').classList.toggle('on', bung);
   $('ph-calm').classList.toggle('on', mode === 'calm');
   $('ph-uni').classList.toggle('on', uni);
@@ -246,7 +225,7 @@ export function physics(mode, first) {
    theo link force — rồi trả về mặc định. Đếm lùi theo TICK ENGINE (onEngineTick, đăng
    ký trong initGraph) chứ KHÔNG setTimeout wall-clock: tab/pane ẩn rAF đứng nhưng đồng
    hồ vẫn chạy (gotcha #9) — restore bắn trước khi engine kịp tick nào là soft window
-   thành vô nghĩa. Đổi preset / thả ghim / toggle 🧲 vẫn reheat ĐẦY có chủ đích — các
+   thành vô nghĩa. Đổi preset / thả ghim vẫn reheat ĐẦY có chủ đích — các
    đường đó gọi restoreDecay() trước khi reheat. */
 const ALPHA_DECAY = 0.0228;            // mặc định d3
 const SOFT_ALPHA_DECAY = 0.09;
@@ -266,16 +245,6 @@ function softDecay() {
 }
 export const softTick = () => { if (_softLeft && !--_softLeft) restoreDecay(); };
 
-/* ---------- 🧲 gom cụm nhóm màu ----------
-   W09: mỗi nhóm màu là một đảo có chỗ cố định (cluster-layout.js), thay lực kéo về trọng tâm
-   của v1.29–v1.31. 🪐 đang chạy thì chỉ ghi cờ, rời 🪐 là đảo tự về. */
-export function setCluster(on) {
-  S.clusterOn = on;
-  if (!S.Graph || S.mode === 'uni') return;
-  physics(S.mode);                     // toggle đổi cả bố cục = reheat ĐẦY có chủ đích
-  if (on) frameIslands(1200);
-}
-
 /* ---------- V3: chống chồng node (collide, luôn bật) ----------
    Bundle không có d3.forceCollide — tự viết pattern orphanPull, ngữ nghĩa theo forceCollide
    gốc: cặp node chạm (dist < r1+r2+pad, r = __r bán kính lõi) bị dịch vận tốc dọc trục nối,
@@ -283,7 +252,7 @@ export function setCluster(on) {
    lắng lực teo dần, cặp chạm không được gỡ hết. Node ghim (fx) position bị fix nên chỉ node
    tự do bị đẩy ra — kéo node thả đè lên node khác sẽ tự tách. Baseline khi thêm lực: layout
    lắng đã ≈0 cặp chạm (charge degree lo phần lớn) — đây là LƯỚI AN TOÀN cứng cho kéo-ghim,
-   vùng nén khi 🧲 bật và vault phình to sau này. O(n²) ~430 node ≈ 92k cặp/tick đo THỰC TẾ
+   vault phình to sau này. O(n²) ~430 node ≈ 92k cặp/tick đo THỰC TẾ
    ~6ms (object node dictionary-mode, property access đắt — không phải phép toán) → GATE
    alpha > 0.03: chỉ chạy pha nóng ~150 tick đầu mỗi reheat (lúc node còn bay, chồng mới
    sinh), pha lắng charge tự giữ khoảng cách, tick về 0 chi phí; kéo node cũng reheat nên
@@ -326,139 +295,33 @@ export const collide = (() => {
   return f;
 })();
 
-/* ---------- U1: Bố Cục Vũ Trụ — cây index → toạ độ mục tiêu ----------
-   (đợt Bố Cục Vũ Trụ, thuần tính toán — U2 mới nối lực/preset/UI.)
-   Xếp note theo CÂY INDEX (indexTree trong cluster-layout.js, dùng chung với 🧲): root index = tâm vũ
-   trụ (0,0,0), mỗi index là tâm cụm của các note nó quản, lá chia gần-đều quanh index bằng Fibonacci
-   sphere. Hiện thực theo data thật:
-   - Mass đệ quy (lá=1), bán kính vỏ ∝ √n; index có cả lá lẫn index con → 2 vỏ:
-     lá vỏ trong, cụm con vỏ ngoài — bán kính vỏ con PAIRWISE-EXACT theo chord thật
-     giữa các điểm Fibonacci (R nhỏ nhất để MỌI cặp cụm anh em không chạm).
-   - DETERMINISTIC là mục tiêu số 1: con sort theo id trước khi gán, không Math.random.
-   - Trục cụm con kế thừa hướng cha→con (quaternion y→u) — pattern xoay khác nhau
-     giữa anh em, deterministic. Tag: vành ngoài cùng quanh root. File: KHÔNG target
-     (bám note qua link ×0.28, chuẩn #11). Hệ số UNI_* là điểm xuất phát — tune ở U3. */
-const UNI_R0 = 16;                     // thang bán kính vỏ lá theo √(số lá)
-const UNI_RL_MIN = 30;                 // vỏ lá tối thiểu — 1-2 lá vẫn đứng thoáng
-const UNI_PAD = 24;                    // đệm giữa vỏ lá và cụm con / giữa các tầng
-const UNI_SPACE = 1.15;                // hệ số giãn vỏ cụm con chống chạm anh em
-const UNI_NODE_R = 4;                  // bán kính chiếm chỗ của một node trơ
-const UNI_TAG_PAD = 60;                // vành tag cách mép vũ trụ
-export function buildUniverse(data) {
-  data = data || S.data;
-  const tree = indexTree(data);
-  if (!tree) return null;
-  const { root, parentOf, kids } = tree;
-  const byIdStr = (a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0;
-
-  const GA = Math.PI * (3 - Math.sqrt(5));      // góc vàng
-  const fibUnit = n => {               // n điểm Fibonacci trên mặt cầu ĐƠN VỊ (chưa xoay)
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const y = 1 - 2 * (i + 0.5) / n;
-      const r = Math.sqrt(Math.max(0, 1 - y * y)), a = GA * i;
-      out.push(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)));
-    }
-    return out;
-  };
-
-  const outerR = new Map(), rLeaf = new Map(), rSub = new Map();
-  const calc = i => {                  // postorder — bán kính vỏ đệ quy bottom-up
-    const k = kids.get(i);
-    k.subs.forEach(calc);
-    const nL = k.leaves.length, nS = k.subs.length;
-    const rl = nL ? Math.max(UNI_RL_MIN, UNI_R0 * Math.sqrt(nL)) : 0;
-    const mx = nS ? Math.max(...k.subs.map(s => outerR.get(s))) : 0;
-    let rs = 0;
-    if (nS) {
-      // PAIRWISE-EXACT: chord trên mặt cầu đơn vị bất biến qua xoay → R tối thiểu để
-      // MỌI cặp cụm anh em không chạm = max (outer_i+outer_j+PAD)/chord_ij. Bản ước
-      // lượng "2 cụm to nhất kề nhau" (2·mx·√n/3.54) phình luỹ tiến theo tầng —
-      // probe data thật cho vũ trụ 6325 đơn vị, gap anh em thừa tới +115.
-      const u = fibUnit(nS);
-      let need = 0;
-      for (let a = 0; a < nS; a++) for (let b = a + 1; b < nS; b++) {
-        const chord = u[a].distanceTo(u[b]);
-        if (chord > 1e-9)
-          need = Math.max(need, (outerR.get(k.subs[a]) + outerR.get(k.subs[b]) + UNI_PAD) / chord);
-      }
-      rs = Math.max(UNI_SPACE * need, rl + UNI_NODE_R + mx + UNI_PAD, UNI_RL_MIN);
-    }
-    rLeaf.set(i, rl); rSub.set(i, rs);
-    outerR.set(i, Math.max(nL ? rl + UNI_NODE_R : 0, nS ? rs + mx : 0, UNI_NODE_R));
-  };
-  calc(root);
-
-  const _Y = new THREE.Vector3(0, 1, 0);
-  const fib = (arr, R, center, axis, out) => {  // Fibonacci sphere quanh center, trục y→axis
-    const q = new THREE.Quaternion().setFromUnitVectors(_Y, axis);
-    fibUnit(arr.length).forEach((v0, i) => {
-      const v = v0.clone().applyQuaternion(q);
-      out.set(arr[i], { x: center.x + v.x * R, y: center.y + v.y * R, z: center.z + v.z * R });
-    });
-  };
-  const targets = new Map();
-  targets.set(root, { x: 0, y: 0, z: 0 });
-  const place = (i, axis) => {
-    const k = kids.get(i), P = targets.get(i);
-    fib(k.leaves, rLeaf.get(i), P, axis, targets);
-    fib(k.subs, rSub.get(i), P, axis, targets);
-    for (const s of k.subs) {
-      const sp = targets.get(s);
-      const u = new THREE.Vector3(sp.x - P.x, sp.y - P.y, sp.z - P.z);
-      place(s, u.lengthSq() ? u.normalize() : _Y.clone());   // trục kế thừa hướng cha→con
-    }
-  };
-  place(root, _Y.clone());
-  const tags = data.nodes.filter(n => n.kind === 'tag').sort(byIdStr);
-  fib(tags, outerR.get(root) + UNI_TAG_PAD, { x: 0, y: 0, z: 0 }, _Y.clone(), targets);
-
-  return { targets, root, parentOf, kids, outerR, rLeaf, rSub };
-}
-
-/* ---------- U2: preset 🪐 Vũ Trụ — lực orbitPull kéo node về toạ độ mục tiêu ----------
-   LAI chứ không layout chết: không gán fx/fy/fz — orbitPull kéo về target trong khi
-   charge/link/collide vẫn chạy → node "thở" quanh quỹ đạo, kéo-ghim vẫn tương tác.
-   W09: 🧲 dùng chung lực này với chỗ đứng của islands.js. 🪐 bật thì 🧲 nhường — S.clusterOn GIỮ
-   nguyên, rời 🪐 là đảo về đúng trạng thái user (switch bị khoá ở ui.js trong lúc đó). */
+/* ---------- 🪐 Vũ Trụ: mỗi nhóm màu một đảo ----------
+   Mặc định khi mở app. Chỗ đứng do cluster-layout.js tính, phần nhìn ở islands.js; ở đây chỉ kéo note về
+   chỗ. LAI chứ không layout chết: không gán fx/fy/fz, collide vẫn chạy, kéo-ghim vẫn được.
+   Bản đầu (v1.35–v2.4) xếp cầu lồng cầu theo cây mục lục: rộng gấp 2,3 lần nên lên màn hình nhỏ xíu, mà
+   cụm trước vẫn che cụm sau. */
 const K_ORBIT = 0.25;                  // vị trí quy định, không phải gợi ý
-const UNI_TRANS_DECAY = 0.006;         // alphaDecay lúc CHUYỂN CẢNH vào 🪐 — hành trình 800–1200 đơn vị
-const UNI_TRANS_TICKS = 600;           // cần Σalpha ≈ 167 (mặc định 0.0228 chỉ cấp ≈ 44, node kẹt giữa đường)
-let uniTargets = null;                 // Map node → {x,y,z} của 🪐 hoặc 🧲; null = vật lý tự do
-let _linkStrength0 = null;             // strength default của d3 link force — lưu 1 lần để trả lại khi rời 🪐
-let _centerF0;                         // force 'center' mặc định của lib (undefined = chưa lưu) — 🪐 phải TẮT:
-                                       // forceCenter dịch CẢ HỆ về trọng tâm mỗi tick (không nhân alpha) mà
-                                       // trọng tâm targets vũ trụ lệch gốc (cụm không đối xứng khối lượng) →
-                                       // đo: MỌI node lệch target đúng một vector chung 312 = −centroid targets
-function uniTransition() {
-  // Nới cửa sổ nóng cho cú bay vào vũ trụ — dùng CHUNG máy đếm softTick của V4:
-  // hết UNI_TRANS_TICKS tick engine thì restoreDecay() tự trả 0.0228/0.55 (alpha lúc đó
-  // ≈ 0.994^600 ≈ 0.03 — tự tắt êm). Đo trước khi thêm: 1 lần reheat mặc định node còn
-  // cách target TB 322 vì alpha chết giữa đường, reheat thêm cũng chỉ nhích từng khúc.
-  S.Graph.d3AlphaDecay(UNI_TRANS_DECAY);
-  _softLeft = UNI_TRANS_TICKS;
-}
+let targets = null;                    // Map node → {x,y,z}; null = vật lý tự do (Bung / Calm)
+let _linkStrength0 = null;             // strength mặc định của link force — lưu 1 lần để trả lại khi rời 🪐
+let _centerF0;                         // force 'center' mặc định của thư viện (undefined = chưa lưu)
 const orbitPull = (() => {
   const f = alpha => {
-    if (!uniTargets) return;
+    if (!targets) return;
     const K = K_ORBIT * alpha;
-    for (const [n, t] of uniTargets) {
+    for (const [n, t] of targets) {
       if (n.x === undefined) continue;
       n.vx -= (n.x - t.x) * K; n.vy -= (n.y - t.y) * K; n.vz -= (n.z - t.z) * K;
     }
   };
-  f.initialize = () => {};             // target tự quản theo node object — không cần danh sách ns
+  f.initialize = () => {};             // chỗ đứng tự quản theo node object — không cần danh sách ns
   return f;
 })();
-/* Tính lại chỗ đứng cho 🪐 / 🧲. Gọi khi đổi bố cục và mỗi lần data đổi (applyFilters là choke point —
-   phủ luôn refreshData). Node MỚI chưa có vị trí sinh NGAY TẠI chỗ của nó, không bay từ gốc toạ độ. */
+/* Tính lại chỗ đứng. Gọi khi đổi bố cục và mỗi lần data đổi (applyFilters là choke point — phủ luôn
+   refreshData). Node MỚI chưa có vị trí sinh NGAY TẠI chỗ của nó, không bay từ gốc toạ độ. */
 function retarget() {
-  const uni = S.mode === 'uni', isl = !uni && S.clusterOn;
-  if (!isl) islandsOff();
-  S.universe = uni ? buildUniverse(S.data) : null;
-  uniTargets = uni ? S.universe && S.universe.targets : isl ? islandsRefresh() : null;
-  if (!uniTargets) return;
-  for (const [n, t] of uniTargets)
+  targets = S.mode === 'uni' ? islandsRefresh() : islandsOff();
+  if (!targets) return;
+  for (const [n, t] of targets)
     if (n.x === undefined) { n.x = t.x; n.y = t.y; n.z = t.z; }
 }
 
@@ -568,11 +431,12 @@ export function initGraph() {
 
   // Node mồ côi (degree 0, không dây neo) chỉ chịu lực đẩy -> trôi mãi ra rìa. Lực hút nhẹ về tâm giữ
   // chúng bên trong không gian graph. Note đẩy mạnh gấp ~10 lần file nên phải hút mạnh hơn: hai note lẻ
-  // văng xa là đủ làm ⌖ Toàn cảnh thu cả đồ thị còn một góc màn hình (W09).
+  // văng xa là đủ làm ⌖ Toàn cảnh thu cả đồ thị còn một góc màn hình (W09). Node đã có chỗ ở 🪐 thì
+  // không hút: v2.4 quên điều kiện này nên hai note lẻ nằm lệch khỏi đảo của chúng gần 200 đơn vị.
   const orphanPull = (() => {
     let ns = [];
     const f = alpha => {
-      for (const n of ns) if (!n.degree) {
+      for (const n of ns) if (!n.degree && !(targets && targets.has(n))) {
         const k = (n.kind === 'file' ? 0.04 : 0.12) * alpha;
         n.vx -= n.x * k; n.vy -= n.y * k; n.vz -= n.z * k;
       }
