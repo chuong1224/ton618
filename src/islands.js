@@ -28,9 +28,16 @@ export function islandLink(l) {         // null = vẽ như bình thường
 }
 
 /* Cây vault che cạnh trái: dời tâm hình sang giữa phần còn trống, không thì nửa trái bản đồ nằm dưới cây
-   còn bên phải bỏ không. Dời ở phép chiếu của camera nên tâm xoay giữ nguyên, rê/bấm/kéo vẫn trúng. */
+   còn bên phải bỏ không. Dời ở phép chiếu của camera nên tâm xoay giữ nguyên, rê/bấm/kéo vẫn trúng.
+   Mỗi khung hình hỏi lại: ẩn/hiện hay kéo rộng cây, đổi cỡ cửa sổ thì bản đồ trượt về giữa theo. */
 const railWidth = () => document.documentElement.classList.contains('rail-hidden') ? 0 : $('sidebar').offsetWidth + 24;
-const centerFree = () => S.Graph.camera().setViewOffset(innerWidth, innerHeight, -railWidth() / 2, 0, innerWidth, innerHeight);
+let shift = null;                       // số px đang dời; null = chưa dời
+function centerFree() {
+  const want = railWidth() / 2, cam = S.Graph.camera(), v = cam.view;
+  shift = shift === null || Math.abs(want - shift) < 1 ? want : shift + (want - shift) * 0.15;
+  if (v && v.enabled && v.offsetX === -shift && v.fullWidth === innerWidth && v.fullHeight === innerHeight) return;
+  cam.setViewOffset(innerWidth, innerHeight, -shift, 0, innerWidth, innerHeight);
+}
 
 /* ---------- bật / tắt / dữ liệu đổi ---------- */
 let titles = null;                      // THREE.Group: tên các đảo
@@ -59,7 +66,7 @@ export function islandsOff() {
   if (!S.islands) return;
   S.islands = null;
   clearTitles();
-  S.Graph.camera().clearViewOffset();
+  S.Graph.camera().clearViewOffset(); shift = null;
   S.data.nodes.forEach(n => { if (n.__label) n.__label.material.opacity = 1; });
 }
 
@@ -69,6 +76,7 @@ export function islandsOff() {
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3();
 export function updateIslands() {
   if (!S.islands || !titles) return;
+  centerFree();
   const cam = S.Graph.camera(), px = innerHeight / (2 * Math.tan(cam.fov * Math.PI / 360));  // px của 1 đơn vị ở cách 1 đơn vị
   cam.matrixWorld.extractBasis(X, Y, Z);                                                      // Z chỉ về phía camera
   const eye = cam.position;
@@ -101,7 +109,6 @@ export function frameIslands(ms) {      // thu mọi note đang hiện vào khun
   const at = S.data.nodes.filter(n => n.kind === 'note' && nodeShown(n)).map(n => S.islands.targets.get(n));
   if (!at.length) return;
   const c = enclose(at), cam = S.Graph.camera(), t = S.Graph.controls().target;
-  centerFree();
   const v = fitView(at.map(p => ({ x: p.x - c.x, y: p.y, z: p.z - c.z })), {
     tilt: TILT * 180 / Math.PI, fov: cam.fov, aspect: cam.aspect,
     side: Math.max(0.5, 0.92 - railWidth() / innerWidth), up: 0.84, down: 0.8,
