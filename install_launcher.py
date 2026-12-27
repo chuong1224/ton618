@@ -367,50 +367,56 @@ def refresh_shell():
 
 # ---------------------------------------------------------------- icon
 
-# Node + link của icon: một mảnh graph neon — cùng bảng màu synthwave với app.
-_NODES = ((0.00, -0.10, (0.22, 0.95, 1.00), 0.19),
-          (-0.45, 0.30, (1.00, 0.31, 0.85), 0.12),
-          (0.44, 0.26, (1.00, 0.84, 0.35), 0.11),
-          (0.26, -0.55, (0.62, 0.45, 1.00), 0.10))
+# Icon là chính hố đen TON618 (bộ Volcanic, v2.7.2): bóng đen, vành sáng quanh bóng, đĩa vật chất cắt ngang phía trước.
+# Bên trái rực hơn vì vật chất bên đó đang lao về phía người nhìn, cùng ý với chữ O của logo.
+ICON_SIZES = (16, 24, 32, 36, 48, 64, 72)       # cỡ thật của taskbar và Desktop ở màn hình 100% và 150%
+_RING = 0.66                                    # bán kính vành sáng; cả icon là hình tròn bán kính 1
+_COS, _SIN = math.cos(math.radians(-20)), math.sin(math.radians(-20))      # đĩa nghiêng 20 độ
 
 
-def _seg_dist(px, py, ax, ay, bx, by):
-    dx, dy = bx - ax, by - ay
-    t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)
-    t = 0.0 if t < 0 else (1.0 if t > 1 else t)
-    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+def _heat(t):
+    """Độ rực 0..1 → than hồng → cam → hổ phách → trắng nóng."""
+    t = min(1.0, max(0.0, t))
+    return (min(1.0, 0.54 + 1.21 * t), 0.14 + 0.81 * t, 0.04 + 0.3 * t + 0.55 * t ** 6)
 
 
-def _lit(base, color, k):
+def _over(b, c, k):
+    k = min(1.0, k)
+    return (b[0] + (c[0] - b[0]) * k, b[1] + (c[1] - b[1]) * k, b[2] + (c[2] - b[2]) * k)
+
+
+def _lit(b, c, k):
     """Chồng một lớp phát sáng theo kiểu SCREEN chứ không cộng thẳng: cộng thì chỗ
-    node giao link bão hoà thành khối TRẮNG (nhìn rõ nhất ở 16/32px — icon mất hết
-    màu), screen thì càng sáng càng giữ đúng sắc neon."""
-    return tuple(c + col * k - c * col * k for c, col in zip(base, color))
+    sáng chồng sáng bão hoà thành khối TRẮNG (nhìn rõ nhất ở 16/32px — icon mất hết
+    màu), screen thì càng sáng càng giữ đúng sắc."""
+    return (b[0] + c[0] * k * (1 - b[0]), b[1] + c[1] * k * (1 - b[1]), b[2] + c[2] * k * (1 - b[2]))
 
 
-def _pixel(x, y):
-    """Màu (r,g,b,a) 0..1 tại điểm (x,y) trong hình vuông [-1,1]."""
+def _pixel(x, y, size):
+    """Màu (r,g,b,a) 0..1 tại điểm (x,y) trong hình vuông [-1,1]; y âm là phía trên."""
     d = math.hypot(x, y)
     if d > 1.0:
         return (0.0, 0.0, 0.0, 0.0)
-    a = 1.0 if d < 0.965 else max(0.0, (1.0 - d) / 0.035)
-    t = min(1.0, d) ** 2
-    c = (0.09 * (1 - t) + 0.02 * t, 0.05 * (1 - t) + 0.01 * t, 0.18 * (1 - t) + 0.05 * t)
-    c = _lit(c, (0.16, 0.85, 1.0), math.exp(-((d - 0.93) / 0.05) ** 2))   # viền neon
-    hx, hy = _NODES[0][0], _NODES[0][1]
-    for nx, ny, _c, _rad in _NODES[1:]:            # link toả từ node trung tâm
-        c = _lit(c, (0.55, 0.36, 1.0),
-                 0.85 * math.exp(-(_seg_dist(x, y, hx, hy, nx, ny) / 0.045) ** 2))
-    for nx, ny, col, rad in _NODES:
-        dd = math.hypot(x - nx, y - ny)
-        c = _lit(c, col, 1.0 if dd < rad * 0.5 else math.exp(-((dd - rad * 0.5) / (rad * 0.8)) ** 2))
-    return (min(1.0, c[0]), min(1.0, c[1]), min(1.0, c[2]), a)
+    bold = 0.5 / size                              # icon càng nhỏ nét càng dày, không thì 16px mất vành
+    side = 0.5 + 0.5 * math.cos(math.atan2(x, -y) - 4.1)                    # 1 = phía rực nhất (dưới bên trái)
+    c = _lit((0.04, 0.02, 0.02), (0.35, 0.08, 0.02), 0.8 * math.exp(-(d / 0.85) ** 2))
+    c = _lit(c, (1.0, 0.7, 0.28), (0.22 + 0.33 * side) * math.exp(-((d - _RING) / 0.16) ** 2))
+    c = _over(c, _heat(0.34 + 0.76 * side), 1.3 * math.exp(-((d - _RING) / (0.082 + bold)) ** 2))
+    k = min(1.0, max(0.0, (_RING - 0.075 - 0.6 * bold - d) / 0.055))        # bóng đen ở giữa
+    c = _over(c, (0.0, 0.0, 0.0), k * k * (3 - 2 * k))
+    u, v = x * _COS + y * _SIN, y * _COS - x * _SIN                         # toạ độ dọc và ngang đĩa
+    if abs(u) < 0.99:
+        q = ((v - 0.07) / ((0.075 + 0.7 * bold) * (1 - (abs(u) / 0.99) ** 2.4) + 1e-4)) ** 2
+        c = _lit(c, (1.0, 0.44, 0.26), 0.45 * math.exp(-q / 5.8))
+        c = _over(c, _heat(0.89 - 0.25 * u), 1.25 * math.exp(-q))
+    return c + (min(1.0, (1.0 - d) / 0.035),)
 
 
-def _bmp(size, ss=3):
+def _bmp(size):
     """Một ảnh trong .ico: BITMAPINFOHEADER + pixel BGRA bottom-up + AND mask rỗng.
     Dùng BMP chứ không PNG-in-ICO để không phụ thuộc Windows đời nào; khử răng cưa
-    bằng supersample ss×ss."""
+    bằng supersample ss×ss, cỡ lớn cần ít hơn vì mép hình đã mềm hơn một điểm ảnh."""
+    ss = 3 if size <= 32 else 2
     rows = []
     n = ss * ss
     for py in range(size - 1, -1, -1):             # bottom-up
@@ -421,7 +427,7 @@ def _bmp(size, ss=3):
                 y = ((py + (j + 0.5) / ss) / size) * 2 - 1
                 for i in range(ss):
                     x = ((px + (i + 0.5) / ss) / size) * 2 - 1
-                    r, g, b, a = _pixel(x, y)
+                    r, g, b, a = _pixel(x, y, size)
                     sr, sg, sb, sa = sr + r * a, sg + g * a, sb + b * a, sa + a
             al = sa / n
             # premultiplied trung bình -> tách lại, tránh viền đen quanh mép mềm
@@ -440,7 +446,7 @@ def _bmp(size, ss=3):
     return hdr + pix + mask
 
 
-def icon_bytes(sizes=(16, 32, 48, 64, 128)):
+def icon_bytes(sizes=ICON_SIZES):
     imgs = [(s, _bmp(s)) for s in sizes]
     entries, data = b"", b""
     offset = 6 + 16 * len(imgs)
@@ -452,9 +458,13 @@ def icon_bytes(sizes=(16, 32, 48, 64, 128)):
     return struct.pack("<HHH", 0, 1, len(imgs)) + entries + data
 
 
-def write_icon(directory=None, sizes=(16, 32, 48, 64)):
+def write_icon(directory=None, sizes=ICON_SIZES):
     """Ghi icon ra đĩa với TÊN MANG HASH NỘI DUNG (`graph3d-<hash8>.ico`) và dọn các
-    bản cũ.
+    bản cũ, trừ MỘT đời liền trước.
+
+    Vì sao giữ một đời: thư mục app nằm trong vault đồng bộ nhiều máy. Đổi icon ở máy
+    này mà xoá ngay bản cũ thì lối tắt ở máy kia trỏ vào file đã mất, icon thành tờ giấy
+    trắng cho tới khi chạy bộ cài ở đó (W718).
 
     Vì sao không dùng một tên cố định: icon cache của Explorer bám theo **đường dẫn**.
     Ghi đè cùng tên bằng nội dung mới thì Explorer vẫn vẽ bản đã cache — đúng triệu
@@ -469,10 +479,13 @@ def write_icon(directory=None, sizes=(16, 32, 48, 64)):
     if not os.path.isfile(path) or open(path, "rb").read() != raw:
         with open(path, "wb") as f:
             f.write(raw)
-    for old in icon_files(directory):
-        if os.path.normcase(old) != os.path.normcase(path):
+    others = [f for f in icon_files(directory) if os.path.normcase(f) != os.path.normcase(path)]
+    hashed = [f for f in others if os.path.basename(f).startswith("graph3d-")]
+    keep = max(hashed, key=os.path.getmtime) if hashed else None
+    for old in others:
+        if old != keep:
             try:
-                os.remove(old)                     # bản cũ: shortcut trỏ tên mới rồi
+                os.remove(old)
             except OSError:
                 pass
     return path

@@ -202,11 +202,14 @@ def test_icon():
           IL.write_icon(d, sizes=(16, 32)) == path)
     other = IL.write_icon(d, sizes=(16, 32, 48))
     check("khac noi dung -> khac ten", other != path, (path, other))
-    check("ban cu bi don, chi con dung 1 icon", IL.icon_files(d) == [other], IL.icon_files(d))
+    # Thu muc app nam trong vault dong bo: loi tat o may kia con tro ban lien truoc cho toi khi chay bo cai o do (W718)
+    check("doi icon: ban lien truoc con nguyen cho may kia", IL.icon_files(d) == sorted([path, other]), IL.icon_files(d))
+    os.utime(path, (1, 1))
     stale = os.path.join(d, "graph3d.ico")         # ten co dinh cua v1.48.0/.1
     open(stale, "wb").write(b"x")
-    IL.write_icon(d, sizes=(16, 32, 48))
-    check("icon ten co dinh cua ban cu cung bi don", not os.path.isfile(stale))
+    third = IL.write_icon(d, sizes=(16,))
+    check("doi lan nua: chi con ban moi va mot doi lien truoc, ten co dinh cua ban cu cung bi don",
+          IL.icon_files(d) == sorted([other, third]), IL.icon_files(d))
 
 
 def test_hidden_powershell():
