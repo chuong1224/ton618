@@ -754,11 +754,12 @@ def web_manifest():
     """Bản khai web app (W718): Edge và Chrome lấy tên, màu khung và biểu tượng từ đây khi cài TON618
     thành app, và khi cập nhật app đã cài. `id` phải giữ "/": nó là địa chỉ mà bản cài cũ (cài lúc chưa có
     bản khai) dùng làm mã, đổi đi là trình duyệt coi như app khác. Địa chỉ icon mang hash nội dung vì
-    trình duyệt chỉ nhận icon mới khi địa chỉ đổi."""
+    trình duyệt chỉ nhận icon mới khi địa chỉ đổi. Khung cửa sổ lấy màu nền app, màn chờ lấy màu trời."""
     with open(os.path.join(HERE, "src", "style.css"), encoding="utf-8") as f:
-        dark = re.search(r"--bg:\s*(#[0-9a-fA-F]{6})", f.read()).group(1)
+        color = dict(re.findall(r"--(bg|sky):\s*(#[0-9a-fA-F]{6})", f.read()))
     return {"id": "/", "start_url": "/", "scope": "/", "display": "standalone",
-            "name": APP_NAME, "short_name": APP_NAME, "background_color": dark, "theme_color": dark,
+            "name": APP_NAME, "short_name": APP_NAME, "background_color": color["sky"], "theme_color": color["bg"],
+            "description": "A 3D cockpit for your markdown vault, and a live window into the agents working in it.",
             "icons": [{"src": "/app-icon.png?v=" + hashlib.sha1(app_icon_png()).hexdigest()[:8],
                        "sizes": "256x256", "type": "image/png"}]}
 
