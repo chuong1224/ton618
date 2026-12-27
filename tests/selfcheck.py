@@ -14,7 +14,7 @@
      2m/2n tu W222 (quy uoc [SKIP] + danh sach bo unit chep tay); 2o tu W239 (bo test
      cham diem im lang thi khong dem duoc vung phu).
   3. Unit — test_p1/p3/p4/p5 + test_reader (guard /note + /asset, giai doan 1 Vault
-     Cockpit) + test_finder (/search fold + AND + loai dot-folder, giai doan 2)
+     Cockpit) + test_finder (/search xep hang note theo noi dung, giai doan 2 + W714)
      + test_cockpit (/timeline + /dashboard theo ngay local, giai doan 3)
      + test_journal (journal dong bo log 2 may qua vault, v1.25.0)
      + test_insight (tang insight suc khoe vault /insight + note bao cao, W10)

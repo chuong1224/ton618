@@ -131,9 +131,10 @@ function qsFileRow(n) {
 function qsContentRow(r) {
   const n = _byId.get(r.path);
   if (!n || n.kind !== 'note') return '';
+  const lack = r.missing.length ? `<span class="lack">${esc(tr('qs.lack', { w: r.missing.join(', ') }))}</span>` : '';
   return `<div class="qs-row two" data-note="${esc(n.id)}" title="${esc(n.name)}">` +
     `<div class="l1"><span class="dot" style="background:${n.color}"></span>` +
-    `<span class="n">${esc(n.stem)}</span><span class="hits">${r.hits}×</span>` +
+    `<span class="n">${esc(n.stem)}</span>${lack}` +
     `<span class="f">${esc(n.folder)}</span></div>` +
     `<div class="snip">${esc(r.snippet)}</div></div>`;
 }
@@ -166,22 +167,19 @@ function qsRender() {
     });
     const named = starts.sort((a, b) => viCmp(a.stem, b.stem))
       .concat(incl.sort((a, b) => viCmp(a.stem, b.stem))).slice(0, 8);
-    html = `<div class="qs-h">${tr('qs.byname')}</div>` +
-      (named.map(n => qsNoteRow(n)).join('') || `<div class="qs-miss">${tr('qs.name.none')}</div>`);
     const fileHits = files.filter(n =>
       deAccent([n.name, n.id, n.folder, n.ext].join(' ')).includes(q))
       .sort((a, b) => viCmp(a.name, b.name)).slice(0, 12);
-    html += `<div class="qs-h">${tr('qs.files')}</div>` +
-      (fileHits.map(qsFileRow).join('') || `<div class="qs-miss">${tr('qs.files.none')}</div>`);
+    // Nhóm không có gì thì ẩn, để note đúng nằm ngay đầu; note đã hiện ở "Theo tên" không lặp lại
+    const group = (title, rows) => rows && `<div class="qs-h">${title}</div>` + rows;
+    html = group(tr('qs.byname'), named.map(n => qsNoteRow(n)).join('')) +
+      group(tr('qs.files'), fileHits.map(qsFileRow).join(''));
     if (qRaw.length >= 2) {
-      html += `<div class="qs-h">${tr('qs.content')}</div>`;
-      if (_qsContent.q === qRaw) {
-        html += _qsContent.rows.map(qsContentRow).join('') ||
-          `<div class="qs-miss">${tr('qs.content.none')}</div>`;
-      } else {
-        html += `<div class="qs-miss">${tr('qs.searching')}</div>`;
-      }
+      html += group(tr('qs.content'), _qsContent.q !== qRaw
+        ? `<div class="qs-miss">${tr('qs.searching')}</div>`
+        : _qsContent.rows.filter(r => !named.some(n => n.id === r.path)).map(qsContentRow).join(''));
     }
+    if (!html) html = `<div class="qs-miss">${tr('qs.none')}</div>`;
   }
   $('qs-results').innerHTML = html;
   qsSelect(0);
@@ -221,6 +219,7 @@ export function openSwitcher(opts) {
   inp.value = '';
   qsRender();
   inp.focus();
+  fetch('/search?q=', { cache: 'no-store' }).catch(() => {});   // server đọc trước note vừa đổi, lần gõ đầu khỏi chờ
 }
 export function closeSwitcher() { $('qs').classList.remove('show');
   restoreFocus(); _qsNewTab = false; }

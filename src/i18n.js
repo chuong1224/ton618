@@ -328,7 +328,6 @@ export const DICT = {
     'qs.byname': 'Theo tên',
     'qs.content': 'Nội dung',
     'qs.files': 'Tệp đính kèm',
-    'qs.files.none': 'Không file nào khớp tên, đường dẫn hoặc đuôi.',
 
     /* --- thao tác file đính kèm (W173) --- */
     'file.title': 'Tệp đính kèm',
@@ -402,8 +401,8 @@ export const DICT = {
     'qs.top': 'Note nhiều liên kết',
     'qs.tagbrowse': 'Duyệt tag · {n} note',
     'qs.tag.none': 'Không có tag nào khớp.',
-    'qs.name.none': 'Không note nào khớp tên.',
-    'qs.content.none': 'Không khớp nội dung note nào.',
+    'qs.none': 'Không tìm thấy note hay tệp nào.',
+    'qs.lack': 'thiếu: {w}',
     'qs.searching': 'Đang tìm…',
     'work.closed': 'đã đóng',
     'work.unblocks': 'gỡ nút cho {n} việc',
@@ -771,7 +770,6 @@ export const DICT = {
     'qs.byname': 'By name',
     'qs.content': 'Contents',
     'qs.files': 'Attachments',
-    'qs.files.none': 'No file name, path, or extension matches.',
 
     /* --- attachment actions (W173) --- */
     'file.title': 'Attachment',
@@ -844,8 +842,8 @@ export const DICT = {
     'qs.top': 'Most linked notes',
     'qs.tagbrowse': 'Browsing tag · {n} notes',
     'qs.tag.none': 'No tag matches.',
-    'qs.name.none': 'No note name matches.',
-    'qs.content.none': 'No note contents match.',
+    'qs.none': 'No notes or files found.',
+    'qs.lack': 'missing: {w}',
     'qs.searching': 'Searching…',
     'work.closed': 'closed',
     'work.unblocks': 'unblocks {n} items',

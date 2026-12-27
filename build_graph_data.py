@@ -75,8 +75,8 @@ def _split_inline_list(s):
 
 
 def _parse_frontmatter(text):
-    """Trả về dict {title, summary, tags[]} từ khối --- đầu tiên (YAML subset)."""
-    meta = {"title": None, "summary": None, "tags": []}
+    """Trả về dict {title, summary, tags[], aliases[]} từ khối --- đầu tiên (YAML subset)."""
+    meta = {"title": None, "summary": None, "tags": [], "aliases": []}
     if not text.startswith("---"):
         return meta
     end = text.find("\n---", 3)
@@ -92,13 +92,13 @@ def _parse_frontmatter(text):
         if m:
             key, val = m.group(1).lower(), m.group(2).strip()
             current_list = None
-            if key == "tags":
+            if key in ("tags", "aliases"):
                 if val.startswith("[") and val.endswith("]"):
-                    meta["tags"] = _split_inline_list(val[1:-1])
+                    meta[key] = _split_inline_list(val[1:-1])
                 elif val:
-                    meta["tags"] = [val.strip("'\"#")]
+                    meta[key] = [val.strip("'\"#")]
                 else:
-                    current_list = "tags"
+                    current_list = key
             elif key in ("title", "summary"):
                 meta[key] = val.strip("'\"") or None
         elif current_list and re.match(r"^\s*-\s+", line):

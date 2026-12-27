@@ -677,7 +677,7 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
 .qs-row .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-row .f { margin-left: auto; color: var(--faint); font-size: 10px; flex: none; max-width: 45%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qs-row .hits { color: var(--cyan); font-size: 10px; font-weight: 700; flex: none; }
+.qs-row .lack { color: var(--faint); font-size: 10px; flex: none; }
 .qs-row .tagb { color: var(--cyan); font-size: 10px; flex: none; }
 .qs-row.file .paperclip { flex: none; filter: saturate(.8); }
 .qs-row.file.sel { box-shadow: inset 2px 0 0 var(--magenta); }

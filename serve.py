@@ -15,9 +15,8 @@ Endpoint:
   /note?path=    -> markdown thô + mtime/size của 1 note (giai đoạn 1 Vault Cockpit — Reader)
   /asset?path=   -> file đính kèm trong vault (ảnh/video/pdf… cho Reader hiển thị)
                     cả hai chặn path traversal + dot-folder (xem vault_file)
-  /search?q=     -> full-text search .md trong vault (giai đoạn 2 Vault Cockpit — Finder):
-                    AND mọi từ, không dấu (mirror deAccent của UI), index in-memory
-                    cache theo mtime — KHÔNG sinh file DB
+  /search?q=     -> tìm note theo nội dung (ô Ctrl+P), không dấu, xếp hạng theo độ hiếm
+                    của từ và chỗ khớp; index in-memory, KHÔNG sinh file DB (note_search.py)
   /timeline?day= -> TOÀN BỘ event của MỘT ngày (giai đoạn 3 Vault Cockpit — Cockpit):
                     mọi nguồn log, kèm danh sách ngày còn trong log — UI phát lại
   /dashboard?day= -> tổng hợp hiệu quả truy xuất một ngày: per-agent + histogram
@@ -58,7 +57,6 @@ import subprocess
 import sys
 import threading
 import time
-import unicodedata
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -86,6 +84,7 @@ import build_graph_data  # noqa: E402
 import log_activity  # noqa: E402  (dùng append_events cho endpoint /ping)
 import insight  # noqa: E402  (tầng insight sức khoẻ vault — /insight)
 import integrity  # noqa: E402  (đèn báo toàn vẹn vault — /integrity)
+import note_search  # noqa: E402  (xếp hạng note theo nội dung — /search)
 import onboarding  # noqa: E402  (vault trống: empty-state + starter vault — /onboarding)
 import update_check  # noqa: E402  (báo có bản mới trên repo — /update, W69)
 import vault_switcher  # noqa: E402  (W180 — chọn active vault từ UI)
@@ -272,97 +271,6 @@ def get_graph_data():
             _cache["data"] = build_graph_data.build(VAULT)
             _cache["ts"] = time.time()
         return _cache["data"]
-
-
-def _fold(s):
-    """Chuẩn hoá chuỗi để so khớp KHÔNG DẤU — MIRROR deAccent của UI (src/state.js):
-    lower → NFD bỏ dấu combining → đ→d. Fold TỪNG KÝ TỰ để chuỗi ra CÙNG ĐỘ DÀI
-    chuỗi vào (1:1) — vị trí khớp trên bản fold map thẳng về text gốc khi cắt snippet."""
-    out = []
-    for ch in s.lower():
-        b = "".join(c for c in unicodedata.normalize("NFD", ch)
-                    if not unicodedata.combining(c))
-        b = b[0] if b else " "
-        out.append("d" if b == "đ" else b)
-    return "".join(out)
-
-
-_search_cache = {"vault": None, "sig": None, "docs": None}
-_search_lock = threading.Lock()
-
-
-def _search_docs(vault):
-    """Index full-text in-memory: đọc mọi .md trong vault (CÙNG luật loại trừ với
-    scanner — dot-folder + build_graph_data.EXCLUDED_DIRS, không bao giờ tìm thấy
-    note mà graph không có). Cache theo (rel, mtime, size) toàn bộ — vault đổi mới
-    đọc lại. KHÔNG ghi file nào ra đĩa (vault format bất khả xâm phạm)."""
-    entries, sig = [], []
-    for root, dirs, fnames in os.walk(vault):
-        dirs[:] = [d for d in dirs
-                   if not d.startswith(".") and d not in build_graph_data.EXCLUDED_DIRS]
-        for fn in fnames:
-            if not fn.lower().endswith(".md"):
-                continue
-            full = os.path.join(root, fn)
-            try:
-                st = os.stat(full)
-            except OSError:
-                continue
-            rel = os.path.relpath(full, vault).replace("\\", "/")
-            entries.append((rel, full))
-            sig.append((rel, st.st_mtime_ns, st.st_size))
-    sig = tuple(sig)
-    with _search_lock:
-        if _search_cache["vault"] == vault and _search_cache["sig"] == sig:
-            return _search_cache["docs"]
-    docs = []
-    for rel, full in entries:
-        try:
-            with open(full, "r", encoding="utf-8", errors="replace") as f:
-                text = f.read()
-        except OSError:
-            continue
-        stem = os.path.splitext(os.path.basename(rel))[0]
-        docs.append({"rel": rel, "stem": stem, "text": text,
-                     "stem_f": _fold(stem), "text_f": _fold(text)})
-    with _search_lock:
-        _search_cache.update(vault=vault, sig=sig, docs=docs)
-    return docs
-
-
-def search_notes(q, limit=20):
-    """Full-text search cho Finder: AND mọi từ (mỗi từ phải xuất hiện trong TÊN
-    hoặc THÂN note). Điểm = khớp tên file nặng hơn khớp thân (người tìm thường
-    nhớ tên); snippet cắt quanh vị trí khớp đầu tiên, trả TEXT GỐC còn dấu."""
-    terms = [t for t in _fold(q or "").split() if t]
-    if not terms:
-        return []
-    out = []
-    for d in _search_docs(VAULT):
-        score, hits, first = 0, 0, -1
-        for t in terms:
-            cnt = d["text_f"].count(t)
-            in_stem = t in d["stem_f"]
-            if not cnt and not in_stem:
-                score = -1
-                break
-            score += cnt + (12 if in_stem else 0)
-            hits += cnt
-            if cnt:
-                pos = d["text_f"].find(t)
-                first = pos if first < 0 else min(first, pos)
-        if score < 0:
-            continue
-        snippet = ""
-        if first >= 0:
-            lo = max(0, first - 60)
-            snippet = " ".join(d["text"][lo:first + 90].split())
-            if lo:
-                snippet = "…" + snippet
-        out.append({"path": d["rel"], "score": score, "hits": hits,
-                    "snippet": snippet})
-    out.sort(key=lambda r: (-r["score"], r["path"]))
-    return out[:max(1, limit)]
 
 
 def _parse_activity_source(act_path, text):
@@ -979,15 +887,13 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/search":
-            # Finder (giai đoạn 2 Vault Cockpit): full-text search — quick switcher
-            # gọi debounce 250ms. Không dấu, AND mọi từ; xem search_notes().
             qs = parse_qs(parsed.query)
             q = qs.get("q", [""])[0][:200]
             try:
                 limit = int(qs.get("limit", ["20"])[0])
             except ValueError:
                 limit = 20
-            res = search_notes(q, limit=limit)
+            res = note_search.search_notes(VAULT, q, limit=limit)
             body = json.dumps({"q": q, "total": len(res), "results": res},
                               ensure_ascii=False).encode("utf-8")
             self._send(200, body)

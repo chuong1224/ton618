@@ -436,7 +436,7 @@ def journal_host(path):
 # backup_graph3d.py KHÔNG nằm đây: file vận hành riêng bản private, không publish.
 APP_PY = ("activity_paths.py", "build_graph_data.py", "ensure_graph3d.py",
           "insight.py", "install_launcher.py", "integrity.py", "log_activity.py",
-          "onboarding.py", "run_graph3d.py", "serve.py", "update_check.py",
+          "note_search.py", "onboarding.py", "run_graph3d.py", "serve.py", "update_check.py",
           "vault_switcher.py")
 APP_TOP = APP_PY + ("index.html", "Start-Graph3D.bat", "Start-TON618.bat")
 APP_DIRS = ("src", "vendor")
@@ -450,7 +450,7 @@ APP_DIRS = ("src", "vendor")
 # thẳng lệnh import trong serve.py) — thiếu thì sửa module xong server vẫn phục vụ
 # bản cũ, lặng thinh (bug integrity.py, đợt 8 repo public).
 _VERSION_FILES = ("serve.py", "index.html", "activity_paths.py", "log_activity.py",
-                   "insight.py", "integrity.py", "onboarding.py", "install_launcher.py",
+                   "insight.py", "integrity.py", "note_search.py", "onboarding.py", "install_launcher.py",
                    "update_check.py", "vault_switcher.py")
 
 
