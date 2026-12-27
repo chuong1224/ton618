@@ -49,10 +49,12 @@ Endpoint:
 """
 import argparse
 import glob
+import hashlib
 from collections import Counter
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -64,7 +66,7 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_VAULT = os.path.dirname(HERE)
-from activity_paths import (active_activity_log_path,  # noqa: E402
+from activity_paths import (APP_NAME, active_activity_log_path,  # noqa: E402
                             activity_log_candidates, codex_session_candidates,
                             is_codex_rollout, parse_codex_rollout, source_version,
                             cumulative_heat_files, parse_jsonl, restart_py_files,
@@ -719,7 +721,18 @@ def build_dashboard(events, day=None, gap=CHAIN_GAP, top_n=10):
                      "types": {t: r[t] for t in DASH_TYPES}} for f, r in top]}
 
 
-_FAVICON = {"raw": None}
+_ICONS = {}
+
+
+def _icon(kind, draw):
+    if kind not in _ICONS:
+        try:
+            import install_launcher
+            _ICONS[kind] = draw(install_launcher)
+        except Exception as exc:                   # noqa: BLE001
+            print("icon %s: khong ve duoc (%s)" % (kind, exc))
+            _ICONS[kind] = b""
+    return _ICONS[kind]
 
 
 def favicon_bytes():
@@ -728,16 +741,26 @@ def favicon_bytes():
 
     Vì sao phải phục vụ file thật thay vì `<link rel=icon href="data:…">`: Chromium
     **bỏ qua favicon dạng data: URI**, nên cửa sổ app (`ensure --app`) không có icon
-    nào và rơi về icon Edge/Chrome — đúng triệu chứng báo 28/07. Vẽ ~0.3s nên cache
+    nào và rơi về icon Edge/Chrome — đúng triệu chứng báo 28/07. Vẽ ~0.2s nên cache
     lại; server tự restart khi `install_launcher.py` đổi (nằm trong _VERSION_FILES)."""
-    if _FAVICON["raw"] is None:
-        try:
-            import install_launcher
-            _FAVICON["raw"] = install_launcher.icon_bytes((16, 32, 48, 64))
-        except Exception as exc:                   # noqa: BLE001
-            print("favicon: khong ve duoc (%s)" % exc)
-            _FAVICON["raw"] = b""
-    return _FAVICON["raw"]
+    return _icon("ico", lambda il: il.icon_bytes((16, 32, 48, 64)))
+
+
+def app_icon_png():
+    return _icon("png", lambda il: il.png_bytes())
+
+
+def web_manifest():
+    """Bản khai web app (W718): Edge và Chrome lấy tên, màu khung và biểu tượng từ đây khi cài TON618
+    thành app, và khi cập nhật app đã cài. `id` phải giữ "/": nó là địa chỉ mà bản cài cũ (cài lúc chưa có
+    bản khai) dùng làm mã, đổi đi là trình duyệt coi như app khác. Địa chỉ icon mang hash nội dung vì
+    trình duyệt chỉ nhận icon mới khi địa chỉ đổi."""
+    with open(os.path.join(HERE, "src", "style.css"), encoding="utf-8") as f:
+        dark = re.search(r"--bg:\s*(#[0-9a-fA-F]{6})", f.read()).group(1)
+    return {"id": "/", "start_url": "/", "scope": "/", "display": "standalone",
+            "name": APP_NAME, "short_name": APP_NAME, "background_color": dark, "theme_color": dark,
+            "icons": [{"src": "/app-icon.png?v=" + hashlib.sha1(app_icon_png()).hexdigest()[:8],
+                       "sizes": "256x256", "type": "image/png"}]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -783,6 +806,14 @@ class Handler(BaseHTTPRequestHandler):
             else:                                  # không vẽ được icon: im lặng như cũ
                 self.send_response(204)
                 self.end_headers()
+            return
+
+        if path == "/manifest.webmanifest":
+            self._send(200, json.dumps(web_manifest()).encode("utf-8"), "application/manifest+json")
+            return
+
+        if path == "/app-icon.png":
+            self._send(200, app_icon_png(), "image/png")
             return
 
         if path in ("/", "/index.html"):

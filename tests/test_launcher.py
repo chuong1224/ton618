@@ -21,7 +21,7 @@ Windows-only (shortcut .lnk): may khac -> khai `[SKIP] ` roi exit 0, de selfchec
 public tren Linux khong do oan. Tu W222 dong khai do duoc selfcheck DEM va in ra —
 exit 0 mot minh khong con duoc hieu la "da do".
 """
-import os, re, struct, sys
+import hashlib, os, re, struct, sys
 from types import SimpleNamespace
 sys.dont_write_bytecode = True   # khong sinh __pycache__ trong vault
 try:
@@ -376,6 +376,14 @@ def test_favicon():
     check("serve phuc vu /favicon.ico la ICO that, CUNG nguon ve voi icon shortcut",
           raw[:4] == b"\x00\x00\x01\x00" and n_img > 0
           and raw == IL.icon_bytes(sizes), (raw[:8], sizes))
+    # Nut taskbar khi app dang chay lay icon tu ban cai cua Edge, va Edge chi doi icon theo ban khai nay (W718)
+    man, png = SV.web_manifest(), SV.app_icon_png()
+    icon, size = man["icons"][0], struct.unpack(">II", png[16:24])
+    check("ban khai web app: icon la PNG that dung co da khai, dia chi doi theo noi dung",
+          png[:8] == b"\x89PNG\r\n\x1a\n" and icon["sizes"] == "%dx%d" % size
+          and hashlib.sha1(png).hexdigest()[:8] in icon["src"], (icon, size))
+    check("ban khai web app: giu ma '/' cua ban da cai, trang co tro toi ban khai",
+          man["id"] == "/" and '<link rel="manifest" href="/manifest.webmanifest">' in idx, man)
     import activity_paths as AP
     check("install_launcher nam trong _VERSION_FILES (doi icon -> server restart)",
           "install_launcher.py" in AP._VERSION_FILES, AP._VERSION_FILES)

@@ -29,6 +29,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -412,14 +413,13 @@ def _pixel(x, y, size):
     return c + (min(1.0, (1.0 - d) / 0.035),)
 
 
-def _bmp(size):
-    """Một ảnh trong .ico: BITMAPINFOHEADER + pixel BGRA bottom-up + AND mask rỗng.
-    Dùng BMP chứ không PNG-in-ICO để không phụ thuộc Windows đời nào; khử răng cưa
-    bằng supersample ss×ss, cỡ lớn cần ít hơn vì mép hình đã mềm hơn một điểm ảnh."""
-    ss = 3 if size <= 32 else 2
+def _rgba(size):
+    """Điểm ảnh của icon: các dòng RGBA từ trên xuống. Khử răng cưa bằng supersample ss×ss,
+    cỡ lớn cần ít hơn vì mép hình đã mềm hơn một điểm ảnh."""
+    ss = 3 if size <= 32 else 2 if size <= 72 else 1
     rows = []
     n = ss * ss
-    for py in range(size - 1, -1, -1):             # bottom-up
+    for py in range(size):
         row = bytearray()
         for px in range(size):
             sr = sg = sb = sa = 0.0
@@ -432,9 +432,26 @@ def _bmp(size):
             al = sa / n
             # premultiplied trung bình -> tách lại, tránh viền đen quanh mép mềm
             k = (1.0 / sa) if sa > 1e-6 else 0.0
-            row += bytes((int(sb * k * 255 + 0.5), int(sg * k * 255 + 0.5),
-                          int(sr * k * 255 + 0.5), int(al * 255 + 0.5)))
-        rows.append(bytes(row))
+            row += bytes((int(sr * k * 255 + 0.5), int(sg * k * 255 + 0.5),
+                          int(sb * k * 255 + 0.5), int(al * 255 + 0.5)))
+        rows.append(row)
+    return rows
+
+
+def png_bytes(size=256):
+    """Icon dạng PNG cho bản khai web app (`serve.web_manifest`): Edge và Chrome không nhận .ico ở đó."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(b"\x00" + row for row in _rgba(size)), 9)) + chunk(b"IEND", b""))
+
+
+def _bmp(size):
+    """Một ảnh trong .ico: BITMAPINFOHEADER + pixel BGRA bottom-up + AND mask rỗng.
+    Dùng BMP chứ không PNG-in-ICO để không phụ thuộc Windows đời nào."""
+    rows = _rgba(size)[::-1]
+    for row in rows:
+        row[0::4], row[2::4] = row[2::4], row[0::4]                         # RGBA → BGRA
     pix = b"".join(rows)
     mask = b"\x00" * (((size + 31) // 32) * 4 * size)
     # biSizeImage = kích thước ẢNH XOR, KHÔNG gồm AND mask. GDI+/System.Drawing bỏ qua
