@@ -1,76 +1,76 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <defs>
     <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff2e97"/><stop offset="1" stop-color="#00e5ff"/>
+      <stop offset="0" stop-color="#ff6f42"/><stop offset="1" stop-color="#ffb347"/>
     </linearGradient>
     <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
       <feGaussianBlur stdDeviation="6" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#8d83bb"/>
+      <path d="M0 0 L10 5 L0 10 z" fill="#b5a08c"/>
     </marker>
     <marker id="arrp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 z" fill="#ff2e97"/>
+      <path d="M0 0 L10 5 L0 10 z" fill="#ff6f42"/>
     </marker>
   </defs>
 
-  <rect width="1200" height="640" fill="#07081a"/>
+  <rect width="1200" height="640" fill="#080505"/>
   <text x="60" y="64" font-size="30" font-weight="700" fill="url(#brand)" letter-spacing="1">HOW IT WORKS</text>
-  <text x="60" y="92" font-size="15" fill="#8d83bb">One Python file serves your vault as a living 3D cockpit — agents light it up in real time</text>
+  <text x="60" y="92" font-size="15" fill="#b5a08c">One Python file serves your vault as a living 3D cockpit — agents light it up in real time</text>
 
   <!-- Vault -->
   <g filter="url(#glow)">
-    <rect x="60" y="150" width="250" height="150" rx="14" fill="#0d0f2b" stroke="#00e5ff" stroke-width="1.6"/>
+    <rect x="60" y="150" width="250" height="150" rx="14" fill="#17110d" stroke="#ffb347" stroke-width="1.6"/>
   </g>
-  <text x="185" y="186" font-size="30" text-anchor="middle">📁</text>
-  <text x="185" y="216" font-size="17" font-weight="700" fill="#eaf6ff" text-anchor="middle">Your vault</text>
-  <text x="185" y="240" font-size="12.5" fill="#8d83bb" text-anchor="middle">Plain markdown + wikilinks</text>
-  <text x="185" y="258" font-size="12.5" fill="#8d83bb" text-anchor="middle">(Obsidian-style, stays untouched)</text>
-  <text x="185" y="283" font-size="11" fill="#556" text-anchor="middle">clone the app into  vault/.graph3d</text>
+  <g transform="translate(168.8 160.2) scale(1.350)" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.2h8a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>
+  <text x="185" y="216" font-size="17" font-weight="700" fill="#fff3e4" text-anchor="middle">Your vault</text>
+  <text x="185" y="240" font-size="12.5" fill="#b5a08c" text-anchor="middle">Plain markdown + wikilinks</text>
+  <text x="185" y="258" font-size="12.5" fill="#b5a08c" text-anchor="middle">(Obsidian-style, stays untouched)</text>
+  <text x="185" y="283" font-size="11" fill="#8c7a6a" text-anchor="middle">clone the app into  vault/.graph3d</text>
 
   <!-- Server -->
   <g filter="url(#glow)">
-    <rect x="475" y="150" width="250" height="150" rx="14" fill="#0d0f2b" stroke="#ff2e97" stroke-width="1.6"/>
+    <rect x="475" y="150" width="250" height="150" rx="14" fill="#17110d" stroke="#ff6f42" stroke-width="1.6"/>
   </g>
-  <text x="600" y="186" font-size="30" text-anchor="middle">🐍</text>
-  <text x="600" y="216" font-size="17" font-weight="700" fill="#eaf6ff" text-anchor="middle">Python server</text>
-  <text x="600" y="240" font-size="12.5" fill="#8d83bb" text-anchor="middle">stdlib only · self-healing</text>
-  <text x="600" y="258" font-size="12.5" fill="#8d83bb" text-anchor="middle">loopback 127.0.0.1 · no install</text>
-  <text x="600" y="283" font-size="11" fill="#556" text-anchor="middle">scans notes → graph · full-text search</text>
+  <g transform="translate(583.8 160.2) scale(1.350)" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></g>
+  <text x="600" y="216" font-size="17" font-weight="700" fill="#fff3e4" text-anchor="middle">Python server</text>
+  <text x="600" y="240" font-size="12.5" fill="#b5a08c" text-anchor="middle">stdlib only · self-healing</text>
+  <text x="600" y="258" font-size="12.5" fill="#b5a08c" text-anchor="middle">loopback 127.0.0.1 · no install</text>
+  <text x="600" y="283" font-size="11" fill="#8c7a6a" text-anchor="middle">scans notes → graph · full-text search</text>
 
   <!-- Browser -->
   <g filter="url(#glow)">
-    <rect x="890" y="150" width="250" height="150" rx="14" fill="#0d0f2b" stroke="#2ed573" stroke-width="1.6"/>
+    <rect x="890" y="150" width="250" height="150" rx="14" fill="#17110d" stroke="#b9d88c" stroke-width="1.6"/>
   </g>
-  <text x="1015" y="186" font-size="30" text-anchor="middle">🌌</text>
-  <text x="1015" y="216" font-size="17" font-weight="700" fill="#eaf6ff" text-anchor="middle">3D cockpit</text>
-  <text x="1015" y="240" font-size="12.5" fill="#8d83bb" text-anchor="middle">three.js force graph · reader</text>
-  <text x="1015" y="258" font-size="12.5" fill="#8d83bb" text-anchor="middle">finder · tabs · replay · dashboard</text>
-  <text x="1015" y="283" font-size="11" fill="#556" text-anchor="middle">vanilla ES modules — no build step</text>
+  <g transform="translate(998.8 160.2) scale(1.350)" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 5.5c4.5 0 7 2.7 7 6.2M12 18.5c-4.5 0-7-2.7-7-6.2M5.5 7.5C7.5 4.2 11 3 14 3.5M18.5 16.5c-2 3.3-5.5 4.5-8.5 4"/></g>
+  <text x="1015" y="216" font-size="17" font-weight="700" fill="#fff3e4" text-anchor="middle">3D cockpit</text>
+  <text x="1015" y="240" font-size="12.5" fill="#b5a08c" text-anchor="middle">three.js force graph · reader</text>
+  <text x="1015" y="258" font-size="12.5" fill="#b5a08c" text-anchor="middle">finder · tabs · replay · dashboard</text>
+  <text x="1015" y="283" font-size="11" fill="#8c7a6a" text-anchor="middle">vanilla ES modules — no build step</text>
 
   <!-- Agents -->
   <g filter="url(#glow)">
-    <rect x="380" y="440" width="440" height="130" rx="14" fill="#151032" stroke="#f9ca24" stroke-width="1.6"/>
+    <rect x="380" y="440" width="440" height="130" rx="14" fill="#211610" stroke="#ffd98a" stroke-width="1.6"/>
   </g>
-  <text x="600" y="478" font-size="28" text-anchor="middle">🤖</text>
-  <text x="600" y="506" font-size="17" font-weight="700" fill="#eaf6ff" text-anchor="middle">AI agents working in the vault</text>
-  <text x="600" y="530" font-size="12.5" fill="#8d83bb" text-anchor="middle">Claude Code hook out of the box · any agent via one JSONL writer</text>
-  <text x="600" y="549" font-size="12.5" fill="#8d83bb" text-anchor="middle">every read / edit is logged — nothing is invisible</text>
+  <g transform="translate(584.88 453.92) scale(1.260)" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13v1.5M15 13v1.5M1.8 12.5v3M22.2 12.5v3"/></g>
+  <text x="600" y="506" font-size="17" font-weight="700" fill="#fff3e4" text-anchor="middle">AI agents working in the vault</text>
+  <text x="600" y="530" font-size="12.5" fill="#b5a08c" text-anchor="middle">Claude Code hook out of the box · any agent via one JSONL writer</text>
+  <text x="600" y="549" font-size="12.5" fill="#b5a08c" text-anchor="middle">every read / edit is logged — nothing is invisible</text>
 
   <!-- arrows top row -->
-  <line x1="310" y1="225" x2="465" y2="225" stroke="#8d83bb" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="388" y="212" font-size="11.5" fill="#8d83bb" text-anchor="middle">scan · serve</text>
-  <line x1="725" y1="225" x2="880" y2="225" stroke="#8d83bb" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="802" y="212" font-size="11.5" fill="#8d83bb" text-anchor="middle">graph + notes</text>
+  <line x1="310" y1="225" x2="465" y2="225" stroke="#b5a08c" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="388" y="212" font-size="11.5" fill="#b5a08c" text-anchor="middle">scan · serve</text>
+  <line x1="725" y1="225" x2="880" y2="225" stroke="#b5a08c" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="802" y="212" font-size="11.5" fill="#b5a08c" text-anchor="middle">graph + notes</text>
 
   <!-- agents to vault / server -->
-  <path d="M 420 440 C 300 390 220 360 190 305" fill="none" stroke="#8d83bb" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="255" y="392" font-size="11.5" fill="#8d83bb" text-anchor="middle">read · write notes</text>
-  <path d="M 600 440 L 600 305" fill="none" stroke="#ff2e97" stroke-width="2" marker-end="url(#arrp)"/>
-  <text x="668" y="380" font-size="11.5" fill="#ff2e97" text-anchor="middle">activity log (JSONL)</text>
-  <path d="M 780 440 C 900 390 970 360 1000 305" fill="none" stroke="#ff2e97" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrp)"/>
-  <text x="955" y="392" font-size="11.5" fill="#ff2e97" text-anchor="middle">live effects · replay · heatmap</text>
+  <path d="M 420 440 C 300 390 220 360 190 305" fill="none" stroke="#b5a08c" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="255" y="392" font-size="11.5" fill="#b5a08c" text-anchor="middle">read · write notes</text>
+  <path d="M 600 440 L 600 305" fill="none" stroke="#ff6f42" stroke-width="2" marker-end="url(#arrp)"/>
+  <text x="668" y="380" font-size="11.5" fill="#ff6f42" text-anchor="middle">activity log (JSONL)</text>
+  <path d="M 780 440 C 900 390 970 360 1000 305" fill="none" stroke="#ff6f42" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrp)"/>
+  <text x="955" y="392" font-size="11.5" fill="#ff6f42" text-anchor="middle">live effects · replay · heatmap</text>
 
-  <text x="600" y="614" font-size="12" fill="#556" text-anchor="middle">Two machines syncing one vault (OneDrive / Drive / Syncthing) merge their agent journals automatically</text>
+  <text x="600" y="614" font-size="12" fill="#8c7a6a" text-anchor="middle">Two machines syncing one vault (OneDrive / Drive / Syncthing) merge their agent journals automatically</text>
 </svg>

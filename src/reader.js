@@ -8,7 +8,7 @@
    → ưu tiên cùng folder rồi path nông/ngắn nhất — link trong reader trỏ đúng node
    mà graph đã tạo cạnh, một ngữ nghĩa duy nhất.
    Top-level chỉ ĐỊNH NGHĨA (không gọi chéo module lúc eval) — an toàn vòng import. */
-import { S, $, esc, idOf } from './state.js';
+import { S, $, esc, idOf, icon } from './state.js';
 import { tr, locale } from './i18n.js';
 import { flyTo } from './graph.js';
 import { pulses } from './effects.js';
@@ -109,7 +109,7 @@ function resolveFile(target, folder) {
 /* ---------- markdown-it + rule wikilink / ảnh / link thường ---------- */
 function assetUrl(node) { return '/asset?path=' + encodeURIComponent(node.id); }
 function fileAnchor(node, label) {
-  return `<a class="wl file" href="#" data-file="${esc(node.id)}">📎 ${esc(label)}</a>`;
+  return `<a class="wl file" href="#" data-file="${esc(node.id)}">${icon('clip')} ${esc(label)}</a>`;
 }
 function renderWikilink(meta, env) {
   const inner = meta.inner.trim();
@@ -126,7 +126,7 @@ function renderWikilink(meta, env) {
     if (f) return fileAnchor(f, disp);
   }
   const n = resolveNote(target, env.folder);
-  if (n) return `<a class="wl" href="#" data-note="${esc(n.id)}">${meta.embed ? '📄 ' : ''}${esc(disp)}</a>`;
+  if (n) return `<a class="wl" href="#" data-note="${esc(n.id)}">${meta.embed ? icon('note') + ' ' : ''}${esc(disp)}</a>`;
   const f = resolveFile(target, env.folder);
   if (f) return meta.embed && IMG_EXTS.has(f.ext)
     ? `<img src="${assetUrl(f)}" alt="${esc(disp)}" loading="lazy">` : fileAnchor(f, disp);
@@ -229,7 +229,7 @@ function renderBacklinks(node, R) {
     rows.push(src);
   });
   rows.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  if (!rows.length) { R.backlinks.innerHTML = `<h4>🔗 Backlinks</h4><div class="bl-empty">${tr('rd.bl.empty')}</div>`; return; }
+  if (!rows.length) { R.backlinks.innerHTML = `<h4>Backlinks</h4><div class="bl-empty">${tr('rd.bl.empty')}</div>`; return; }
   R.backlinks.innerHTML = `<h4>${tr('rd.bl.count', { n: rows.length })}</h4>` + rows.map(n =>
     `<div class="bl-row" data-note="${esc(n.id)}"><span class="dot" style="background:${n.color}"></span><span class="n">${esc(n.name)}</span></div>`
   ).join('');

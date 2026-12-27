@@ -244,3 +244,12 @@ export function fitView(points, { tilt, fov, aspect, side, up, down }) {
   }
   return best;
 }
+
+/* Nhãn nào được hiện: không nhãn nào đè nhãn nào, nhãn `rank` cao giành chỗ trước. Mỗi nhãn = { x, y, w, h, rank }
+   tính bằng px, w và h là NỬA bề rộng và nửa bề cao. */
+export function pickLabels(asks) {
+  const kept = [];
+  for (const a of [...asks].sort((p, q) => q.rank - p.rank))
+    if (kept.every(b => Math.abs(a.x - b.x) > a.w + b.w || Math.abs(a.y - b.y) > a.h + b.h)) kept.push(a);
+  return new Set(kept);
+}

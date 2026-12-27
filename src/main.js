@@ -2,9 +2,10 @@
    index.html chỉ còn markup + importmap + <script type="module" src="/src/main.js">. */
 import { S, $, tagOn } from './state.js';
 import { applyI18n, initLangSwitch } from './i18n.js';
-import { initGraph, physics, addStars, addBloom, visibleData, indexData, updateStats,
+import { initGraph, physics, addBloom, visibleData, indexData, updateStats,
          nodeOnScreen, followFlyTo } from './graph.js';
-import { fxLoop, scheduleAmbient, agentTrails, agentFlow, replayFlow,
+import { buildSky } from './sky.js';
+import { fxLoop, startIntro, scheduleAmbient, agentTrails, agentFlow, replayFlow,
          updateTrails, updateWarps, spawnWarp, warps } from './effects.js';
 import { pollActivity, pollChains } from './activity.js';
 import { pollHeat } from './heat.js';
@@ -42,6 +43,7 @@ async function boot() {
   S.data = visibleData();
   indexData();
 
+  startIntro();                          // node dựng xong là từng đảo bật sáng
   initGraph();                           // ForceGraph3D + orphanPull + controls + trailGroup
   window.__G = S.Graph; // debug hook: truy cập Graph từ DevTools console
   window.__fx = { nodeOnScreen, followFlyTo, agentTrails, agentFlow, replayFlow, buildUI, updateTrails, updateWarps, spawnWarp, warps, openReader, closeReader, openSwitcher, closeSwitcher, buildTree, openFileActions, closeFileActions, openTimeline, closeTimeline, openDashboard, closeDashboard, openWorkMap, closeWorkMap, openInsight, closeInsight, pollInsight, openIntegrity, closeIntegrity, pollIntegrity, openOnboarding, closeOnboarding, WS, wsOpen, wsSwitch, wsCloseTab, wsSplit, wsBack, togglePin, pushRecent, renderSbSections, pollActivity, openUpdate, closeUpdate, pollUpdate, toggleConsent, pickVault, openPanelTab }; // debug hook nghiệm thu (Ư1/Ư4/Ư6/Reader/Finder/Cockpit/Workspace/Insight — tab ẩn không có rAF, phải gọi tay; pollActivity thêm ở W64 để nghiệm thu nhánh boot_id đổi mà không cần tab hiện)
@@ -55,7 +57,7 @@ async function boot() {
   pollUpdate(true);               // 1 lượt lúc boot; server tự chặn theo consent + TTL 1 ngày
 
   physics('uni', true);           // 🪐 là mặc định: note sinh thẳng ở đảo của nó
-  addStars();
+  buildSky();
   await addBloom();
   initWorkspace();                // giai đoạn 4 Vault Cockpit: tabs/pane + ghim + lịch sử đọc
   buildUI();                      // (buildTree bên trong render cả section Ghim/Gần đây)

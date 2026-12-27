@@ -3,8 +3,9 @@
    gán vào binding import); collection (Map/Set) gán 1 lần thì export thẳng. */
 import { tr } from './i18n.js';
 
-export const COLORS = { read: '#04d9ff', search: '#f9f871', edit: '#ff2e97' };
-export const ICONS  = { read: '👁', search: '🔎', edit: '✏️' };
+/* Icon nét, hình khai trong #icons ở index.html. Dùng trong innerHTML; tooltip (thuộc tính title) thì phải là chữ. */
+export const icon = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+export const ICONS = { read: icon('eye'), search: icon('search'), edit: icon('pen') };
 export const GROUP_ORDER = ['Index / MOC','Vault Operation','Research','Ngoại Trang','Server Nhàn Rỗi','Hoài Niệm','Tra Cứu','Personal','JXM Khác','Skill','Khác'];
 /* Tên nhóm màu là dữ liệu của vault nên giữ nguyên. Riêng "Khác" là chữ app tự đặt cho note không thuộc
    nhóm nào — W09 cho nó hiện to thành tên đảo, nên bản EN phải dịch. */
@@ -26,7 +27,7 @@ export const S = {
   hoverNode: null,
   labelsOn: true,
   particlesOn: true,
-  neon: 0.32,                  // "Độ rực neon" 0..1 — điều khiển bloom + glow
+  neon: 0.32,                  // "Độ rực ánh sáng" 0..1 — điều khiển bloom + quầng sao
   bloomPass: null,
   trailGroup: null,            // lớp vệt đường đi agent (v1.7)
   trailsOn: true,

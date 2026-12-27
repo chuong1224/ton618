@@ -2,16 +2,48 @@
    hàng đợi hop điện ảnh 3 pha (NẠP → LAO ĐI → VA CHẠM), vệt đường đi, comet,
    spark/warp/burst, trạng thái visit (dwell) và sao băng nền khi nhàn rỗi. */
 import * as THREE from 'three';
-import { S, byId, adjacency, linkKey, COLORS } from './state.js';
-import { glowSprite, glowTexture, ringTexture, streakTexture } from './sprites.js';
-import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp } from './graph.js';
+import { S, byId, adjacency, linkKey } from './state.js';
+import { COLORS } from './look.js';
+import { HOT, glowSprite, glowTexture, ringTexture, streakTexture } from './sprites.js';
+import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp, nodeShown } from './graph.js';
 import { updateIslands } from './islands.js';
-import { emitParticle } from './link-batch.js';
+import { updateSky } from './sky.js';
+import { emitParticle, reveal } from './link-batch.js';
 import { heatActive } from './heat.js';
 import { agentColor } from './activity.js';
 
 export const pulses = [];                       // {node, t0, dur, color}
 export const hotLinks = new Map();              // "sourceId|targetId" -> expiry ms (key ổn định — link object bị thay mới sau refreshData)
+
+/* ---------- mở màn ----------
+   Từng đảo bật sáng: mục lục trước, note bung ra theo khoảng cách tới mục lục, đường nối sáng dần theo. Chưa tới
+   2 giây, chạy một lần lúc mở app. Co giãn ở nhóm ngoài cùng nên không đụng trạng thái lọc/heatmap/agent bên trong. */
+let introAt = 0;                                // 0 = không chạy · -1 = chờ thư viện dựng xong node · >0 = lúc bắt đầu
+export function startIntro() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  introAt = -1; reveal.value = 0;               // chưa có note thì chưa vẽ đường nối
+}
+function endIntro() { introAt = 0; reveal.value = 1; }
+export const introWaiting = () => introAt !== 0;
+function updateIntro(now) {
+  if (!introAt) return;
+  if (!S.islands) { S.data.nodes.forEach(n => n.__threeObj && n.__threeObj.scale.setScalar(1)); endIntro(); return; }
+  if (introAt < 0) {                            // chỉ chờ node ĐANG HIỆN: node bị lọc thư mục ẩn thì thư viện không dựng hình cho nó
+    if (S.data.nodes.some(n => nodeShown(n) && !n.__threeObj)) return;
+    introAt = now;
+  }
+  reveal.value = Math.min(1, Math.max(0, (now - introAt - 250) / 900));
+  let busy = false;
+  S.islands.islands.forEach((I, i) => I.nodes.forEach(n => {
+    const o = n.__threeObj; if (!o) return;
+    const f = S.islands.flowerOf.get(n), t = S.islands.targets.get(n);
+    const wait = 120 + i * 75 + (f && f.hub !== n && t ? 160 + Math.hypot(t.x - f.x, t.z - f.z) * 3.4 : 0);
+    const k = Math.min(1, Math.max(0, (now - introAt - wait) / 520));
+    if (k < 1) busy = true;
+    const e = 1 - Math.pow(1 - k, 3); o.scale.setScalar(Math.max(0.0001, e * (1 + 0.22 * Math.sin(k * Math.PI))));
+  }));
+  if (!busy) endIntro();
+}
 
 /* ---------- hiệu ứng pulse + hot link ---------- */
 export function fxLoop(now) {
@@ -21,7 +53,6 @@ export function fxLoop(now) {
     if (k >= 1) {
       pulses.splice(i, 1);
       if (n.__glow) {
-        n.__glow.material.color.set('#ffffff');
         n.__core.material.color.set(n.color);
         applyNodeState(n);            // trả trạng thái tĩnh (heat-aware: scale + độ sáng)
       }
@@ -46,6 +77,8 @@ export function fxLoop(now) {
   // try/catch: 1 frame lỗi không được giết cả vòng lặp hiệu ứng (rAF không tự hồi)
   try {
   const fnow = performance.now();
+  updateIntro(fnow);
+  updateSky(fnow);
   updateIslands();
   updateVisits();
   updateTrails(fnow);
@@ -88,7 +121,8 @@ function getTrail(name) {
     tr = { name, color: agentColor(name), currentId: null, visualId: null, queue: [], hopActive: false, endRequested: false, segs: [], dots: [] };
     // Ư6.1: màu beam pha LAO ĐI = trắng 70% + màu agent 30% — bloom vẫn ăn thành lightspeed streak
     // nhưng 2 agent bay song song vẫn nhận ra ai là ai đúng lúc rực nhất (tính 1 lần, không lerp mỗi frame)
-    tr.hotColor = new THREE.Color(tr.color).lerp(new THREE.Color(1, 1, 1), 0.7);
+    tr.hotColor = new THREE.Color(tr.color).lerp(new THREE.Color(1, 1, 1), 0.7).multiplyScalar(HOT);
+    tr.tailColor = new THREE.Color(tr.color).multiplyScalar(HOT * 1.3);   // đuôi mảnh nên phải rực hơn mới thấy ở toàn cảnh
     agentTrails.set(name, tr);
   }
   return tr;
@@ -513,7 +547,7 @@ export function updateTrails(now) {
       } else {
         // pha ĐUÔI: dải năng lượng nối trọn node đi → node đến, nhạt dần theo tuổi
         s.line.visible = true; s.body.visible = true;
-        s.body.material.color.set(tr.color);       // trả màu agent sau khi beam trắng lao qua
+        s.body.material.color.copy(tr.tailColor);  // trả màu agent sau khi beam trắng lao qua
         const timeK = Math.max(0, Math.min(1, (TRAIL_TTL - (now - s.born)) / TRAIL_FADE));
         // Ư6.3: heatmap đang bật → vệt TĨNH nhường vai chính (nửa opacity); vệt đang bay giữ nguyên
         const heatK = heatActive() ? 0.5 : 1;

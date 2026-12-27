@@ -177,9 +177,9 @@ function syncMapbar() {
     bar.appendChild(b);
   };
   const byData = (box, key, val) => [...$(box).children].find(c => c.dataset[key] === val);
-  if (S.selectedFolder) add('📁 ' + tr('mapbar.folder', { name: S.selectedFolder === ROOT_FOLDER ? tr('filter.folders.root') : S.selectedFolder }),
+  if (S.selectedFolder) add(tr('mapbar.folder', { name: S.selectedFolder === ROOT_FOLDER ? tr('filter.folders.root') : S.selectedFolder }),
     () => byData('folderchips', 'folder', '').click());
-  if (S.selectedGroup) add('🎨 ' + tr('mapbar.group', { name: groupName(S.selectedGroup) }),
+  if (S.selectedGroup) add(tr('mapbar.group', { name: groupName(S.selectedGroup) }),
     () => byData('legend', 'group', S.selectedGroup).click());
 }
 
@@ -215,8 +215,8 @@ export function initDemo() {
 export function chip(label, color, on, onClick) {
   const el = document.createElement('span');
   el.className = 'chip' + (on ? ' on' : ' off');
-  el.style.color = color;
-  el.innerHTML = `<span class="dot" style="background:${color}"></span>${esc(label)}`;
+  el.style.setProperty('--c', color);          // màu nằm ở chấm và viền; chữ giữ màu trung tính cho dễ đọc
+  el.innerHTML = `<span class="dot"></span>${esc(label)}`;
   el.onclick = onClick;
   // Ư5.2: chip focus + bấm được bằng phím (Enter/Space)
   el.setAttribute('role', 'button');
@@ -276,12 +276,12 @@ function buildFolderChips() {
   };
   if (counts.length) {
     const total = counts.reduce((sum, [, c]) => sum + c, 0);
-    const all = chip(`${tr('filter.folders.all')} · ${total}`, '#ffffff', true, () => pick(null));
+    const all = chip(`${tr('filter.folders.all')} · ${total}`, 'var(--text)', true, () => pick(null));
     all.dataset.folder = '';
     wrap.appendChild(all);
   }
   counts.forEach(([f, c]) => {
-    const el = chip(`${f === ROOT_FOLDER ? tr('filter.folders.root') : f} · ${c}`, '#8fefff', true, () => pick(S.selectedFolder === f ? null : f));
+    const el = chip(`${f === ROOT_FOLDER ? tr('filter.folders.root') : f} · ${c}`, 'var(--accent)', true, () => pick(S.selectedFolder === f ? null : f));
     el.dataset.folder = f;
     wrap.appendChild(el);
   });

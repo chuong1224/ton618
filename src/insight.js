@@ -39,7 +39,7 @@ function row(file, right, tip, barPct, barCol) {
   const stem = node ? node.stem : (file || '').split('/').pop().replace(/\.md$/i, '');
   const dead = node ? '' : ' ins-dead';
   const bar = barPct == null ? '' :
-    `<span class="hbar"><span style="width:${barPct}%;background:${barCol || 'var(--cyan)'}"></span></span>`;
+    `<span class="hbar"><span style="width:${barPct}%;background:${barCol || 'var(--accent)'}"></span></span>`;
   return `<div class="heatrow${dead}" data-file="${esc(file)}" title="${esc(tip || file)}">` +
     `<span class="hn">${esc(stem)}</span>${bar}<span class="hc">${esc(String(right))}</span></div>`;
 }
@@ -67,7 +67,7 @@ function render() {
   const rho = b4.spearman == null ? '—' : Number(b4.spearman).toFixed(3);
   $('ins-sum').innerHTML =
     tr('ins.sum', { n: c.notes, pct: c.pct, days: p.days, cold: p.cold_days,
-      work: wl.total }) + ` · 🖥 ${esc(d.host || '')}`;
+      work: wl.total }) + ` · ${esc(d.host || '')}`;
 
   const tiles = [
     [tr('ins.tile.week'), w.cur_notes + ' ' + tr('stats.notes'), ''],
@@ -93,7 +93,7 @@ function render() {
   const cold = d.cold.list.map(x => row(x.file, x.days.toFixed(1) + 'd',
     `${x.file}\n` + tr('ins.tip.cold', { day: fmtDay(x.last), d: x.days.toFixed(1), n: x.total })));
 
-  const never = d.never.list.map(x => row(x.file, x.degree + '🔗',
+  const never = d.never.list.map(x => row(x.file, tr('tt.links', { n: x.degree }),
     `${x.file}\n` + tr('ins.tip.never', { n: x.degree })));
   const unread = d.unread.list.map(f => row(f, 'grep',
     `${f}\n` + tr('ins.tip.unread')));

@@ -272,7 +272,7 @@ const panes = [0,1].map(p => {
 const elements = new Map();
 const $ = id => {if(!elements.has(id)) elements.set(id,mk()); return elements.get(id);};
 const deps = {
-  './state.js': {S:{all:{nodes,links:[]}},$,esc:x=>x,idOf:x=>x,vaultStoreGet:()=>null,vaultStoreSet(){}},
+  './state.js': {S:{all:{nodes,links:[]}},$,esc:x=>x,icon:x=>x,idOf:x=>x,vaultStoreGet:()=>null,vaultStoreSet(){}},
   './i18n.js': {tr:x=>x,locale:()=> 'en'}, './graph.js':{flyTo(){}}, './effects.js':{pulses:[]},
   './image-viewer.js':{initImageViewer(){},isImageViewerOpen(){},decorateViewerImages(){}},
   './file-actions.js':{openFileActions(){}}, './finder.js':{openSwitcher(){}}

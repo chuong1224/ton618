@@ -2,16 +2,18 @@
    Top-level chỉ ĐỊNH NGHĨA (không gọi chéo module lúc eval) — an toàn với vòng import. */
 import * as THREE from 'three';
 import { tr } from './i18n.js';
-import { S, byId, adjacency, tagOn, extOn, $, esc, idOf, linkKey } from './state.js';
-import { glowSprite, glowTexture, textSprite } from './sprites.js';
-import { pulses, hotLinks, visitFx } from './effects.js';
+import { S, byId, adjacency, tagOn, extOn, $, esc, idOf, linkKey, icon } from './state.js';
+import { glowSprite, glowTexture, coronaTexture, textSprite } from './sprites.js';
+import { hue } from './look.js';
+import { bodyMaterial } from './bodies.js';
+import { pulses, hotLinks, visitFx, introWaiting } from './effects.js';
 import { heatActive, heatNorm } from './heat.js';
 import { openReader } from './reader.js';
 import { openFileActions } from './file-actions.js';
 import { shownIds } from './folder-filter.js';
 import { initLinkBatch, markLinksDirty } from './link-batch.js';
 import { noteRadius } from './cluster-layout.js';
-import { islandLink, islandsRefresh, islandsOff, frameIslands, fromAbove } from './islands.js';
+import { islandLink, islandFade, islandsRefresh, islandsOff, frameIslands, fromAbove } from './islands.js';
 
 /* ---------- node 3D object (theo kind) ---------- */
 export function nodeObject(node) {
@@ -19,30 +21,30 @@ export function nodeObject(node) {
   let r, core;
   if (node.kind === 'tag') {
     r = node.__r = 2.2 + Math.min(Math.sqrt(node.degree || 0), 4) * 0.7;
-    core = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.25),
-      new THREE.MeshBasicMaterial({ color: node.color, transparent: true, wireframe: false }));
+    core = new THREE.Mesh(new THREE.OctahedronGeometry(r * 1.25), bodyMaterial(node, false, false));
   } else if (node.kind === 'file') {
     r = node.__r = 2.1 + Math.min(node.degree || 0, 3) * 0.3;
-    core = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12),
-      new THREE.MeshBasicMaterial({ color: node.color, transparent: true }));
+    core = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), bodyMaterial(node, false, true));
   } else {
     r = node.__r = noteRadius(node);
-    core = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 20),
-      new THREE.MeshBasicMaterial({ color: node.color, transparent: true }));
+    core = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), bodyMaterial(node, node.hub, true));
   }
-  const glow = glowSprite(glowTexture(node.color));
-  const gs = node.__gs = Math.min(r, 5.5) * (node.kind === 'note' ? 4.6 : 3.4);
+  const glow = glowSprite(node.hub ? coronaTexture() : glowTexture('#ffffff'));   // ảnh trắng, applyNodeState nhuộm màu
+  const gs = node.__gs = node.hub ? 14 + r * 5.4 : Math.min(r, 5.5) * (node.kind === 'note' ? 4.6 : 3.4);
+  if (node.hub) glow.raycast = () => {};         // quầng sao rất rộng: tính vào vùng bấm thì note sát mục lục không bấm trúng được
   glow.scale.set(gs, gs, 1);
   group.add(glow); group.add(core);
   node.__core = core; node.__glow = glow; node.__label = null;
   if (node.kind !== 'file') {
     const stem = node.stem.length > 30 ? node.stem.slice(0, 29) + '…' : node.stem;
-    const label = textSprite(stem, node.color, node.hub);
-    label.position.set(0, -(r + 6), 0);
+    const label = textSprite(stem, node.hub ? '#ffffff' : hue('note-name'), node.hub);
+    label.center.set(0.5, 1 + (r * 1.06 + (node.hub ? 2.2 : 0.8)) / label.scale.y);   // dưới quả cầu THEO MÀN HÌNH, không bị chính nó che
+    label.raycast = function (ray, hits) { if (this.material.visible) THREE.Sprite.prototype.raycast.call(this, ray, hits); };   // nhãn đang ẩn thì không bắt chuột
     group.add(label);
     node.__label = label;
   }
   applyNodeState(node);
+  if (S.islands && introWaiting()) group.scale.setScalar(0.0001);   // chờ màn mở đầu thắp lên
   return group;
 }
 /* W03: lọc thư mục. Node ngoài thư mục KHÔNG bị gỡ khỏi S.data — nó chỉ không được vẽ
@@ -64,7 +66,7 @@ export function nodeActive(n) {
   return n.kind === 'note' && n.group === S.selectedGroup;
 }
 export function glowOp(n) {
-  const base = n.kind === 'note' ? (n.hub ? 0.42 : 0.5) : n.kind === 'tag' ? 0.38 : 0.34;
+  const base = n.hub ? 0.62 : 0;       // note không có quầng riêng (chỉ hiện khi agent ghé): bớt ~260 lần vẽ mỗi khung
   return base * (0.35 + S.neon * 1.1);
 }
 export function applyNodeState(n) {
@@ -77,8 +79,8 @@ export function applyNodeState(n) {
   n.__core.scale.setScalar(sc);
   n.__glow.scale.set(n.__gs * sc, n.__gs * sc, 1);
   if (!on) {                                       // bị lọc ẩn
-    n.__core.material.opacity = 0.07;
-    n.__glow.material.opacity = 0.03;
+    n.__core.material.opacity = 0.045;
+    n.__glow.material.opacity = 0;
   } else if (ha) {                                 // heatmap: nóng sáng rực, nguội chìm xuống
     n.__core.material.opacity = 0.2 + 0.8 * Math.max(hn, vf ? vf.k : 0);
     n.__glow.material.opacity = glowOp(n) * (0.45 + 0.55 * hn) + 0.6 * hn;
@@ -90,29 +92,34 @@ export function applyNodeState(n) {
     n.__glow.material.color.set(vf.color);
     n.__glow.material.opacity = Math.min(0.95, n.__glow.material.opacity + vf.k * (0.4 + 0.2 * vf.breath));
   } else {
-    n.__glow.material.color.set('#ffffff');
+    n.__glow.material.color.set(glowColor(n));
   }
+  n.__glow.visible = n.__glow.material.opacity > 0.02;
   if (n.__label) n.__label.visible = S.labelsOn && on && (vf ? true : (!ha || hn > 0.15));
 }
+/* Quầng của mục lục mang màu đảo; note mang màu của chính nó. */
+const glowColor = n => (n.hub && S.islands && S.islands.islandOf.has(n) ? S.islands.islandOf.get(n).color : n.color);
 export function refreshAllNodes() { S.data.nodes.forEach(applyNodeState); refreshLinkStyles(); }
 export const refreshLinkStyles = markLinksDirty;
 
-/* ---------- link accessors ---------- */
+/* ---------- link accessors ----------
+   Trộn màu ở không gian tuyến tính nên độ trong nhỏ vẫn thấy rõ: 0.075 lên màn hình cỡ 30% độ sáng. */
+const WIRE = hue('wire'), WIRE_HOVER = `rgba(${hue('wire-hover')},0.72)`;
 export const linkActive = l => nodeActive(l.source) && nodeActive(l.target);
 export const linkHot = l => (hotLinks.get(linkKey(l)) || 0) > performance.now();
 export const linkHovered = l => S.hoverNode && (l.source === S.hoverNode || l.target === S.hoverNode);
 export const linkAux = l => (l.source.kind && l.source.kind !== 'note') || (l.target.kind && l.target.kind !== 'note');
 export function linkColor(l) {
-  if (!linkActive(l)) return 'rgba(110,101,151,0.05)';
+  if (!linkActive(l)) return `rgba(${WIRE},0.0035)`;
   if (linkHot(l)) return '#ffffff';
-  if (linkHovered(l)) return '#8fefff';
+  if (linkHovered(l)) return WIRE_HOVER;
   const isl = islandLink(l);
   if (isl) return isl.color;
-  return linkAux(l) ? 'rgba(140,128,196,0.48)' : 'rgba(150,138,205,0.52)';
+  return `rgba(${WIRE},${linkAux(l) ? 0.05 : 0.075})`;
 }
 export function linkWidth(l) {
   if (linkHot(l)) return 2.6;
-  if (linkHovered(l)) return 1.8;
+  if (linkHovered(l)) return 1.2;
   const isl = islandLink(l);
   if (isl) return isl.width;
   return linkAux(l) ? 0.9 : 0.7;
@@ -372,38 +379,47 @@ export function followFlyTo(node, ms) {
   flyTo(node, ms);
 }
 
-/* ---------- không gian: sao + bloom ---------- */
-export function addStars() {
-  // Sao rất kín đáo trên nền đen vũ trụ: chỉ tạo chiều sâu, không được cạnh tranh với node/vệt agent
-  const N = 850, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N * 3; i++) pos[i] = (Math.random() - 0.5) * 4200;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: 0x2b2547, size: 0.85, sizeAttenuation: true, transparent: true, opacity: 0.16 }));
-  S.Graph.scene().add(stars);
-}
+/* ---------- quầng sáng + khâu cuối ---------- */
+/* Chỉ vật tự phát sáng (sao, hạt, vệt agent) vượt ngưỡng 0.85 mới toả quầng. Ngưỡng cũ 0.3 làm cả chữ
+   lẫn note toả sáng nên mọi thứ nhoè vào nhau. */
+const bloomPower = () => 0.14 + S.neon * 1.5;
 export async function addBloom() {
   try {
-    const { UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js');
-    S.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.15 + S.neon * 1.1, 0.4, 0.3);
-    S.Graph.postProcessingComposer().addPass(S.bloomPass);
+    // Hụt file thì hỏi lại một lần: mất bước này là mất quầng sáng cả phiên, mà app không báo gì
+    const load = path => import(path).catch(() => import(path + '?lai'));
+    const [{ UnrealBloomPass }, { FinishPass }] = await Promise.all([
+      load('three/addons/postprocessing/UnrealBloomPass.js'), load('./finish.js')]);
+    S.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), bloomPower(), 0.55, 0.85);
+    // Quầng vốn mờ nên tính ở nửa cỡ: rẻ hơn khoảng 4 lần, mắt không phân biệt được
+    const setSize = S.bloomPass.setSize.bind(S.bloomPass);
+    S.bloomPass.setSize = (w, h) => setSize(w / 2, h / 2);
+    S.bloomPass.highPassUniforms.smoothWidth.value = 0.35;
+    // Bộ làm mờ của thư viện cắt đường cong Gauss ở đúng 1 sigma nên quầng quanh sao nhỏ ra hình vuông.
+    // Tính lại cho rìa về gần 0, tổng vẫn bằng 1 để độ sáng không đổi.
+    for (const m of S.bloomPass.separableBlurMaterials) {
+      const c = m.uniforms.gaussianCoefficients.value, sigma = c.length / 2.7;
+      const w = c.map((_, i) => Math.exp(-0.5 * (i / sigma) ** 2)), sum = w.reduce((a, b, i) => a + (i ? 2 * b : b), 0);
+      w.forEach((v, i) => { c[i] = v / sum; });
+    }
+    const composer = S.Graph.postProcessingComposer();
+    composer.addPass(S.bloomPass);
+    composer.addPass(new FinishPass(S.bloomPass));
   } catch (e) { console.warn('bloom disabled:', e); }
 }
 export function setNeon(v) {
   S.neon = v;
-  if (S.bloomPass) S.bloomPass.strength = 0.15 + S.neon * 1.1;
+  if (S.bloomPass) S.bloomPass.strength = bloomPower();
   S.data.nodes.forEach(applyNodeState);
 }
 
 /* ---------- khởi tạo Graph (gọi từ boot, sau khi S.all/S.data sẵn sàng) ---------- */
 export function initGraph() {
   S.Graph = ForceGraph3D({ controlType: 'orbit' })($('graph'))
-    .backgroundColor('#020208')
+    .backgroundColor('#000000')                   // nền do sky.js vẽ, xem lý do ở đầu file đó
     .showNavInfo(false)
     .nodeThreeObject(nodeObject)
     .nodeLabel(n => n.kind === 'file'
-      ? `<div class="tt-title">📎 ${esc(n.name)}</div><div class="tt-tags">${esc(n.folder)} · ${tr('tt.links', { n: n.degree })}</div>`
+      ? `<div class="tt-title">${icon('clip')} ${esc(n.name)}</div><div class="tt-tags">${esc(n.folder)} · ${tr('tt.links', { n: n.degree })}</div>`
       : n.kind === 'tag'
       ? `<div class="tt-title">${esc(n.name)}</div><div class="tt-tags">${n.degree} note</div>`
       : `<div class="tt-title">${esc(n.name)}</div>` +
@@ -426,7 +442,8 @@ export function initGraph() {
   initLinkBatch({
     shown: linkShown, color: linkColor, width: linkWidth,
     flowing: l => S.particlesOn && linkActive(l) && !linkAux(l) && (!S.islands || !!islandLink(l).flow),
-    particle: l => linkHot(l) ? { color: '#ffffff', width: 3.2 } : { color: l.source.color || '#04d9ff', width: 1.3 },
+    particle: l => linkHot(l) ? { color: '#ffffff', width: 3.2 } : { color: (S.islands && S.islands.islandOf.get(l.source) || l.source).color, width: 1.5 },
+    fade: l => (S.islands ? islandFade(l) : null),
   });
 
   // Node mồ côi (degree 0, không dây neo) chỉ chịu lực đẩy -> trôi mãi ra rìa. Lực hút nhẹ về tâm giữ

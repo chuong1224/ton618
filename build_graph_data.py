@@ -4,8 +4,8 @@
 Node  = note .md (kind=note) + file đính kèm (kind=file, lọc theo đuôi ở UI)
         + tag frontmatter (kind=tag, lọc từng tag ở UI).
 Link  = wikilink/embed [[...]] giữa note-note và note-file, + note-tag.
-Màu   = theo controlled tag vocabulary (TAG_COLORS, 10 nhóm + Khác) — trùng bảng
-        màu Synthwave Neon của graph 2D trong Obsidian (xem skill obsidian-vault-config).
+Màu   = theo controlled tag vocabulary (TAG_COLORS, 10 nhóm + Khác), bộ màu Volcanic. Từ
+        v2.7.0 bảng này đứng riêng, không còn đồng bộ với graph 2D của Obsidian.
 """
 import json
 import os
@@ -17,22 +17,22 @@ import time
 # 3 tag rộng của mảng JXM (outgame/su-kien-10-nam/jxm) xếp CUỐI, gộp chung
 # một nhóm "JXM Khác" — sub-tag cụ thể match trước.
 TAG_COLORS = [
-    ("index",           "#c0c0c0", "Index / MOC"),
-    ("ngoai-trang",     "#ff2e97", "Ngoại Trang"),
-    ("server-nhan-roi", "#04d9ff", "Server Nhàn Rỗi"),
-    ("hoai-niem",       "#ff9e2c", "Hoài Niệm"),
-    ("tra-cuu",         "#f9f871", "Tra Cứu"),
-    ("vault-operation", "#ff4757", "Vault Operation"),
-    ("research",        "#2bd96b", "Research"),
-    ("skill",           "#b14aed", "Skill"),
-    ("personal",        "#ff8fd8", "Personal"),
-    ("outgame",         "#6c8ebf", "JXM Khác"),
-    ("su-kien-10-nam",  "#6c8ebf", "JXM Khác"),
-    ("jxm",             "#6c8ebf", "JXM Khác"),
+    ("index",           "#e6d8c6", "Index / MOC"),
+    ("ngoai-trang",     "#ea2f5c", "Ngoại Trang"),
+    ("server-nhan-roi", "#9fbccf", "Server Nhàn Rỗi"),
+    ("hoai-niem",       "#ff8d1f", "Hoài Niệm"),
+    ("tra-cuu",         "#ffbf3a", "Tra Cứu"),
+    ("vault-operation", "#ff5a26", "Vault Operation"),
+    ("research",        "#b7cc5e", "Research"),
+    ("skill",           "#ff8f8a", "Skill"),
+    ("personal",        "#f3d2a6", "Personal"),
+    ("outgame",         "#a9652f", "JXM Khác"),
+    ("su-kien-10-nam",  "#a9652f", "JXM Khác"),
+    ("jxm",             "#a9652f", "JXM Khác"),
 ]
-HUB_COLOR = "#f0e9ff"       # node Index/MOC — hub sáng nổi bật
-DEFAULT_COLOR = "#8b7fc0"   # note chưa gắn tag chuẩn
-TAG_NODE_COLOR = "#b3a7d9"  # tag ngoài vocabulary chuẩn
+HUB_COLOR = "#fff5e4"       # node Index/MOC — hub sáng nổi bật
+DEFAULT_COLOR = "#8b8b90"   # note chưa gắn tag chuẩn
+TAG_NODE_COLOR = "#c9ae94"  # tag ngoài vocabulary chuẩn
 
 IMG_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "ico"}
 VIDEO_EXTS = {"mp4", "webm", "mov"}
@@ -40,10 +40,10 @@ VIDEO_EXTS = {"mp4", "webm", "mov"}
 
 def _file_color(ext):
     if ext in IMG_EXTS:
-        return "#7a6fae"
+        return "#a08a76"
     if ext in VIDEO_EXTS:
-        return "#e0885a"
-    return "#6e8ba3"
+        return "#d98a5c"
+    return "#7f8b94"
 
 
 WIKILINK_RE = re.compile(r"\[\[([^\[\]]+?)\]\]")

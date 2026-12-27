@@ -8,7 +8,7 @@
    trả qua /onboarding, hai hành động là POST /demo-start và POST /starter-init.
    Đừng đoán ở frontend (vd tự suy "chắc có starter-vault") — bản cài không kèm
    starter/demo thì card đó hiện lý do + lệnh chạy tay thay vì nút bấm chết. */
-import { S, $, esc, byId, focusInto, restoreFocus } from './state.js';
+import { S, $, esc, byId, focusInto, restoreFocus, icon } from './state.js';
 import { tr } from './i18n.js';
 import { refreshData } from './ui.js';
 import { wsOpen } from './workspace.js';
@@ -93,11 +93,11 @@ function render() {
   const cards = [
     // 1. CẢM NHẬN: thấy app sống động trước khi phải tự gõ chữ nào
     card(demo.available ? {
-      id: 'onb-demo', icon: '🌌', title: tr('onb.demo.title'),
+      id: 'onb-demo', icon: icon('galaxy'), title: tr('onb.demo.title'),
       desc: tr('onb.demo.desc', { n: `<b>${demo.notes}</b>`, port: `<b>${demo.port}</b>` }),
       action: tr('onb.demo.action'),
     } : {
-      icon: '🌌', title: tr('onb.demo.title'),
+      icon: icon('galaxy'), title: tr('onb.demo.title'),
       desc: tr('onb.demo.missing'),
       cmd: d.cmd.demo,
     }),
@@ -107,15 +107,15 @@ function render() {
   //    note vào thư mục cha của bản clone là đúng thứ user không hề muốn (audit W42).
   if (d.empty) {
     cards.push(card(!st.available ? {
-      icon: '🌱', title: tr('onb.starter.title2'),
+      icon: icon('sprout'), title: tr('onb.starter.title2'),
       desc: tr('onb.starter.missing'),
       cmd: d.cmd.starter,
     } : misplaced ? {
-      icon: '🌱', title: tr('onb.starter.title2'), disabled: true,
+      icon: icon('sprout'), title: tr('onb.starter.title2'), disabled: true,
       desc: tr('onb.starter.blocked', { n: `<b>${st.notes}</b>` }),
       action: tr('onb.starter.action'),
     } : {
-      id: 'onb-starter', icon: '🌱', title: tr('onb.starter.title'),
+      id: 'onb-starter', icon: icon('sprout'), title: tr('onb.starter.title'),
       desc: tr('onb.starter.desc', { n: `<b>${st.notes}</b>` }),
       path: d.vault_path,
       action: tr('onb.starter.action'),
@@ -123,7 +123,7 @@ function render() {
   }
   // 3. THÓI QUEN: đúng 3 bước, không cần cài gì thêm
   cards.push(card({
-    icon: '📖', title: tr('onb.self.title'),
+    icon: icon('book'), title: tr('onb.self.title'),
     desc: tr('onb.self.desc'),
     action: tr('onb.self.action'),
     id: 'onb-rescan',
@@ -219,7 +219,7 @@ export function syncOnbFab() {
   // 'block' tường minh (xem ghi chú ở #onb-note): mặc định CSS của nút là display:none
   b.style.display = why && !$('onb').classList.contains('show') ? 'block' : 'none';
   b.title = why === 'empty' ? tr('onb.fab.empty') : tr('onb.fab.misplaced');
-  b.textContent = why === 'empty' ? '🌱' : '⚠';
+  b.innerHTML = icon(why === 'empty' ? 'sprout' : 'warn');
 }
 
 async function load() {

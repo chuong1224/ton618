@@ -1,5 +1,5 @@
 /* activity.js — poll /activity + feed sự kiện + màu/legend agent + chuỗi truy xuất (/chains) */
-import { S, byId, $, esc, ICONS } from './state.js';
+import { S, byId, $, esc, icon, ICONS } from './state.js';
 import { tr } from './i18n.js';
 import { flyTo } from './graph.js';
 import { agentHit, agentFlow, replayFlow, agentTrails } from './effects.js';
@@ -72,7 +72,8 @@ export function addFeedEvent(ev, node) {
   while (feed.children.length > 80) feed.lastChild.remove();
 }
 /* ---------- agents + chuỗi truy xuất (đo hiệu quả retrieval) ---------- */
-const AGENT_PALETTE = ['#04d9ff', '#ff9e2c', '#b14aed', '#2bd96b', '#f9f871', '#ff2e97', '#57b8ff', '#ff6ad5'];
+/* Tông lạnh: cảnh toàn màu lửa nên vệt agent phải lạnh mới nổi lên. */
+const AGENT_PALETTE = ['#7fe9ff', '#8f9bff', '#ff9df0', '#6ff0c0', '#c79bff', '#b9f27c', '#57b8ff', '#dfe9ff'];
 const agentColorMap = new Map();
 export function agentColor(name) {
   name = name || 'Claude';
@@ -156,7 +157,7 @@ function renderChains(chains) {
     const box = document.createElement('div'); box.className = 'chain';
     if (openChains.has(chainKey(c))) box.classList.add('open');   /* khôi phục trạng thái mở qua các lần render */
     box.innerHTML =
-      `<div class="chd">${agentBadge(c.agent)}<span class="meta">${t} · 📄${c.distinct}${c.count !== c.distinct ? '/' + c.count : ''}${rr}${re}</span><span class="sp">${fmtDur(c.span)}</span><button class="chplay" title="${tr('chain.replay')}">▶</button></div>` +
+      `<div class="chd">${agentBadge(c.agent)}<span class="meta">${t} · ${icon('note')}${c.distinct}${c.count !== c.distinct ? '/' + c.count : ''}${rr}${re}</span><span class="sp">${fmtDur(c.span)}</span><button class="chplay" title="${tr('chain.replay')}">▶</button></div>` +
       `<div class="body">` +
       c.events.map(e => {
         const stem = (byId.get(e.file) || {}).stem || (e.file || '').split('/').pop().replace(/\.md$/i, '');

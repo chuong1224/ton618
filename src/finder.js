@@ -7,7 +7,7 @@
    (cây lẫn switcher; nút ＋ tabbar mở switcher ở chế độ tab mới).
    Top-level chỉ ĐỊNH NGHĨA (không gọi chéo module lúc eval) — an toàn vòng import. */
 import { S, $, esc, deAccent, focusInto, restoreFocus,
-         vaultStoreGet, vaultStoreSet } from './state.js';
+         vaultStoreGet, vaultStoreSet, icon } from './state.js';
 import { tr } from './i18n.js';
 import { openReader } from './reader.js';
 import { openFileActions } from './file-actions.js';
@@ -77,7 +77,7 @@ function renderDir(dir, path, depth, out) {
   dir.files.slice().sort((a, b) => viCmp(a.name, b.name)).forEach(f =>
     out.push(`<div class="tr file" role="button" tabindex="0" data-file="${esc(f.id)}"` +
       ` style="padding-left:${pad}px" title="${tr('tree.file', { f: esc(f.id) })}">` +
-      `<span class="tw">📎</span><span class="n">${esc(f.name)}</span></div>`));
+      `<span class="tw">${icon('clip')}</span><span class="n">${esc(f.name)}</span></div>`));
 }
 export function buildTree() {
   if (!_restored) { restoreTreeOpen(); _restored = true; }
@@ -125,7 +125,7 @@ function qsNoteRow(n, extra) {
 }
 function qsFileRow(n) {
   return `<div class="qs-row file" data-file="${esc(n.id)}" title="${esc(n.id)}">` +
-    `<span class="paperclip">📎</span><span class="n">${esc(n.name)}</span>` +
+    `<span class="paperclip">${icon('clip')}</span><span class="n">${esc(n.name)}</span>` +
     `<span class="f">${esc(n.folder)}</span></div>`;
 }
 function qsContentRow(r) {

@@ -4,7 +4,7 @@
    Bố cục: mỗi nhóm đọc từ trên xuống, chỉ vẽ các tầng còn việc đang hiển thị.
    Node là HTML (CSS lo wrap/scroll), mũi tên vẽ bằng SVG SAU khi
    layout xong — đo bằng getBoundingClientRect nên phải chờ 1 khung hình. */
-import { $, esc, byId, focusInto, restoreFocus } from './state.js';
+import { $, esc, byId, focusInto, restoreFocus, icon } from './state.js';
 import { tr } from './i18n.js';
 import { wsOpen } from './workspace.js';
 
@@ -43,7 +43,7 @@ function gateText(d) {
    Registry cũ không có `machine` thì thẻ giữ nguyên như trước. */
 function machineHtml(d) {
   return (d.machine || []).map(m =>
-    `<span class="wm-m${m.here ? ' here' : ''}" title="${esc(m.desc || m.host || '')}">🖥 ${esc(m.label || m.host)}</span>`
+    `<span class="wm-m${m.here ? ' here' : ''}" title="${esc(m.desc || m.host || '')}">${icon('host')}${esc(m.label || m.host)}</span>`
   ).join('');
 }
 
@@ -65,7 +65,7 @@ function nodeHtml(d) {
     <span class="wm-p wm-agent" title="Agent">${esc(agent)}</span>
     ${machineHtml(d)}
     <span class="wm-t">${esc(d.title)}</span>
-    ${d.unblocks ? `<span class="wm-u" title="${tr('work.unblocks.tip', { n: d.unblocks })}">⛓${d.unblocks}</span>` : ''}
+    ${d.unblocks ? `<span class="wm-u" title="${tr('work.unblocks.tip', { n: d.unblocks })}">${icon('chain')}${d.unblocks}</span>` : ''}
   </button>`;
 }
 
@@ -77,7 +77,7 @@ function render() {
     `<span class="b-ready">${c.ready || 0} ${tr('work.ready')}</span> · ` +
     `<span class="b-waiting_dep">${c.waiting_dep || 0} ${tr('work.waiting')}</span> · ` +
     `<span class="b-waiting_gate">${c.waiting_gate || 0} ${tr('work.blocked')}</span> · ` +
-    `${c.closed || 0} ${tr('work.closed')} · 🖥 ${esc(DB.host || '')}`;
+    `${c.closed || 0} ${tr('work.closed')} · ${esc(DB.host || '')}`;
 
   let html = '';
   for (const g of DB.groups) {
@@ -145,7 +145,7 @@ function drawEdges() {
   svg.setAttribute('height', wrap.scrollHeight);
   svg.innerHTML =
     '<defs><marker id="wm-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">' +
-    '<path d="M0 0 L8 4 L0 8 z" fill="var(--cyan)"/></marker></defs>' + paths.join('');
+    '<path d="M0 0 L8 4 L0 8 z" fill="var(--accent)"/></marker></defs>' + paths.join('');
 }
 
 /* Nạp /work vào DB. Trả true khi có bản MỚI, false khi server báo chưa đổi (304).

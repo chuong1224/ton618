@@ -6,11 +6,11 @@ Formerly Agents Knowledge Base / KB Graph 3D. The 3D graph remains a view inside
 
 **🌐 Landing page: [chuong1224.github.io/ton618](https://chuong1224.github.io/ton618/)**
 
-Point it at a folder of markdown notes (an Obsidian-style vault) and it serves a local web app: an interactive, synthwave-styled 3D force graph of every note, tag and attachment — with a built-in reader, full-text finder, tabbed workspace, and a layer no PKM tool has: **real-time visualization, replay and analytics of AI-agent activity** (Claude Code out of the box; any agent via a simple JSONL hook).
+Point it at a folder of markdown notes (an Obsidian-style vault) and it serves a local web app: an interactive 3D graph of every note, tag and attachment, where each index burns as a star and lights the notes around it — with a built-in reader, full-text finder, tabbed workspace, and a layer no PKM tool has: **real-time visualization, replay and analytics of AI-agent activity** (Claude Code out of the box; any agent via a simple JSONL hook).
 
 > Python stdlib server + vanilla ES modules + vendored three.js. **No pip install to run the app, no npm, no build step.** Optional `PyYAML` enables the strict YAML-frontmatter integrity lamp.
 
-![The vault as a synthwave galaxy — every colour group is its own named island](docs/hero.png)
+![The vault as a night sky lit by embers — every colour group is its own named island, every index a star](docs/hero.png)
 
 <p align="center"><em>Two agents tearing through 120 notes at full speed — comet trails, hyperspace hops, impact ripples, live</em></p>
 
@@ -20,7 +20,7 @@ Point it at a folder of markdown notes (an Obsidian-style vault) and it serves a
 
 ![Full cockpit UI with reader, agent feed and retrieval chains](docs/cockpit-ui.png)
 
-<p align="center"><em>The aftermath — Claude's blue and Nova's yellow trails woven across every continent</em></p>
+<p align="center"><em>The aftermath — Claude's blue and Nova's lilac trails woven across every continent</em></p>
 
 ![Agent activity lighting up the graph](docs/agent-activity.png)
 
@@ -40,7 +40,7 @@ Point it at a folder of markdown notes (an Obsidian-style vault) and it serves a
 - For a fixed session, run `python ensure_graph3d.py --vault "path/to/AnyVault"`; this locks the picker. A selected vault is treated as untrusted data: real paths cannot escape through symlinks/junctions, active HTML/SVG assets are sandboxed, and its `work.py` is never imported
 
 ### 🌌 The graph
-- Force-directed 3D graph of notes, tags and attachments, colored by tag groups, with a bloom "neon" glow and adjustable intensity
+- Force-directed 3D graph of notes, tags and attachments, colored by tag groups. Each index is a star; its notes are planets lit from the side that faces it, so you can tell which index a note belongs to. Glow is adjustable
 - 🪐 **Universe layout** (the default): every tag group becomes its own named island, and inside it each index sits in the middle of the notes it lists. Islands lie on one plane and the camera looks down at it, so none hides another from any side. Only index-to-note links carry the island's colour; the rest stay faint until you hover a note. The same vault always draws the same map
 - Expand and Calm presets when you want free physics instead: degree-aware forces (hubs get room, leaves hug their hub), collision guard, smooth settling when filtering
 - 📁 Isolate a top-level folder with one click ("Show all" brings everything back): only its notes, files and tags are drawn, the layout does not move, and the vault tree, `Ctrl+P` and Work Map still open any note
@@ -197,7 +197,8 @@ Remove the hook and the app still works fully — you just lose the live layer.
 | Folders excluded from the graph | `EXCLUDED_DIRS` in `build_graph_data.py` |
 | Port | `python ensure_graph3d.py --port 9000` |
 | Physics feel | constants in `physics()` in `src/graph.js` |
-| Default neon intensity | `S.neon` in `src/state.js` |
+| Colours of the UI and the sky | the `:root` block at the top of `src/style.css` (the only place) |
+| Default glow intensity | `S.neon` in `src/state.js` |
 
 The default tag taxonomy reflects the author's vault — moving it to a config file is the top roadmap item.
 
@@ -248,7 +249,7 @@ This is the daily driver for the author's own agent-operated knowledge base: AI 
 
 **Buồng lái 3D cho vault ghi chú markdown — và cửa sổ realtime nhìn các AI agent đang làm việc bên trong.** (Toàn bộ ảnh chụp phía trên lấy từ [demo vault](demo/vault) tổng hợp kèm repo — không phải dữ liệu thật.)
 
-Trỏ vào một thư mục note markdown (vault kiểu Obsidian), app phục vụ giao diện web local: graph 3D synthwave toàn bộ note/tag/file, kèm panel đọc note, tìm kiếm full-text, workspace đa tab — và lớp đặc sản: **hiển thị realtime + replay + thống kê hoạt động AI agent** (Claude Code dùng ngay; agent khác qua hook JSONL đơn giản).
+Trỏ vào một thư mục note markdown (vault kiểu Obsidian), app phục vụ giao diện web local: graph 3D toàn bộ note/tag/file, mỗi mục lục là một ngôi sao chiếu sáng các note của nó, kèm panel đọc note, tìm kiếm full-text, workspace đa tab — và lớp đặc sản: **hiển thị realtime + replay + thống kê hoạt động AI agent** (Claude Code dùng ngay; agent khác qua hook JSONL đơn giản).
 
 - **Chạy thử 60 giây (không cần vault):** clone repo → `python try_demo.py` → mở ngay demo vault 120 note (nguồn của mọi ảnh/GIF phía trên).
 - **Cài đặt vào vault của bạn:** chỉ cần Python 3.9+ — clone vào vault thành thư mục `.graph3d` (trong lệnh mẫu, thay `YourVault` bằng **đường dẫn thư mục vault của bạn** — thư mục chứa các note markdown, ví dụ `D:/Notes`), chạy `python ensure_graph3d.py`, app mở tại `http://127.0.0.1:8321`. Không npm, không build; `PyYAML` là tuỳ chọn để bật phép kiểm cú pháp frontmatter thật (`python -m pip install pyyaml`). Windows có thể double-click `Start-Graph3D.bat`.
@@ -257,7 +258,7 @@ Trỏ vào một thư mục note markdown (vault kiểu Obsidian), app phục v�
 - **Chưa có vault? KHÔNG cần Obsidian trước.** Vault chỉ là một thư mục chứa file `.md` — soạn bằng Notepad cũng được. Obsidian là editor tuỳ chọn về sau, dùng chung đúng thư mục này.
 - **Mở app trên thư mục chưa có note nào → app tự mời 3 lối đi** thay vì graph rỗng: **🌌 xem demo** 120 note (server riêng cổng 8322, server trên vault thật của bạn vẫn chạy nguyên), **🌱 tạo vault đầu tiên ngay tại đó** (chép [`starter-vault/`](starter-vault/) 9 note — dạy note/wikilink/tag/hub ngay trong app, có bản tiếng Việt; **không bao giờ đè file đã có**), **📖 tự làm 1 phút** + nút quét lại. Khi chưa có note, app ẩn cây/panel/control graph và các số kỹ thuật `0/0` để màn đầu chỉ còn đúng hướng dẫn cần thiết.
 - **CLI có lối an toàn cho vault đang dùng:** `python ensure_graph3d.py --init-starter "đường/dẫn/VaultCuaBan" --force` thêm bộ note hướng dẫn nhưng vẫn **tuyệt đối không đè file trùng tên**. Cài nhầm chỗ thì app cũng nói rõ thư mục đang bị đọc, đưa lệnh clone đúng, và có nút "đây đúng là vault của tôi" nếu bạn cố ý. Tạo starter vault xong app mở luôn note đầu tiên; lời mời vẫn nằm sẵn một nút ở đáy màn hình chừng nào vault còn trống.
-- **Graph:** bố cục 🪐 Vũ Trụ mặc định: mỗi nhóm màu thành một đảo có tên, trong đảo note quây quanh mục lục của nó, xoay hướng nào các đảo cũng không che nhau; Bung và Calm là hai kiểu thả tự do (physics co giãn theo degree, chống chồng node), 📁 xem riêng một thư mục cấp một (ẩn phần còn lại, bố cục đứng yên, nút "Hiện tất cả" để bỏ lọc), 4 nút nhỏ mép phải (Lọc · Agent · Vault · Cài đặt) mỗi lần mở một bảng nên bản đồ giữ trọn màn hình, lọc tag / đuôi file / nhóm màu (spotlight vs declutter, **nhớ qua phiên**), heatmap tần suất truy cập, độ chói neon chỉnh được, hỗ trợ tiếp cận (AA, bàn phím, reduced-motion).
+- **Graph:** bố cục 🪐 Vũ Trụ mặc định: mỗi nhóm màu thành một đảo có tên, trong đảo note quây quanh mục lục của nó, xoay hướng nào các đảo cũng không che nhau; Bung và Calm là hai kiểu thả tự do (physics co giãn theo degree, chống chồng node), 📁 xem riêng một thư mục cấp một (ẩn phần còn lại, bố cục đứng yên, nút "Hiện tất cả" để bỏ lọc), 4 nút nhỏ mép phải (Lọc · Agent · Vault · Cài đặt) mỗi lần mở một bảng nên bản đồ giữ trọn màn hình, lọc tag / đuôi file / nhóm màu (spotlight vs declutter, **nhớ qua phiên**), heatmap tần suất truy cập, độ rực ánh sáng chỉnh được, hỗ trợ tiếp cận (AA, bàn phím, reduced-motion).
 - **Agent:** hook `PostToolUse` của Claude Code (mẫu ở phần tiếng Anh) ghi mọi thao tác đọc/sửa → hiệu ứng sao chổi, cú nhảy siêu không gian giữa các note, chuỗi truy xuất replay được, thanh tua cả ngày + dashboard per-agent. Agent khác truyền `--agent "Tên"` là có màu riêng.
 - **Đọc & tìm:** click node đọc note ngay (wikilink, ảnh, backlink); kéo rail ngay ngoài mép phải Reader để co giãn ngang mà không đè scrollbar dọc, rail bám con trỏ tức thời, nhớ riêng độ rộng một-pane/hai-pane và tự clamp theo chỗ trống (click đúp reset, ←/→ chỉnh bằng bàn phím); click/Enter ảnh mở lightbox nội bộ với 100% tự nhiên, fit 80vw × 80vh, zoom neo con trỏ, pan clamp và menu copy/link/mở/tải có fallback đúng; cây thư mục kéo-giãn, `Ctrl+P` tìm note theo tên / `#tag` / nội dung không dấu (xếp hạng theo độ hiếm của từ và chỗ khớp, một note khổng lồ không lấn hết các note khác) và tìm file theo tên/đường dẫn/đuôi. Chọn attachment từ Reader, cây vault, graph hoặc hai ô tìm sẽ mở một menu chung: **Mở file · Hiện trong thư mục · Xem trong KB/Tải file**. Ảnh/PDF/text/media được xem; Office/archive tải tại chỗ không để lại cửa sổ app trống. Explorer dùng đúng `/select,"path"` kể cả đường dẫn có space/dấu phẩy; tab + 2 pane + ghim + lịch sử đọc vẫn persist.
 - **Sức khoẻ vault:** 🩺 *truy xuất* (`/insight`) — note nóng tuần này so với tuần trước, note đang nguội đi, phân bố tuổi lần đụng cuối, note chưa bao giờ vào đường truy xuất, cụm ít kết nối trên đồ thị note–note, coverage theo khu vực; thêm hai descriptor taxonomy bằng TF-IDF lexical xác định: **B3 scope leakage** bắt section lá gần note anh em hơn note cha, còn **B4** đo tương quan Spearman giữa khoảng cách cây và khoảng cách nội dung. Một **worklist để người duyệt** chuyển số đo thành đề xuất có ưu tiên, ID ổn định, đích chính xác và bằng chứng: nối note chưa được thấy vào index tổ tiên gần nhất, giảm đọc lặp, rút ngắn chuỗi truy xuất dài, hoặc duyệt lại scope leak có margin cao. Worklist luôn ở chế độ `proposal_only`, bắt buộc người duyệt và không tự sửa hay di chuyển note (kèm CLI `python insight.py --report` sinh note báo cáo); 🧪 *toàn vẹn* (`/integrity`) — 4 check **cấu trúc** không cần cấu hình, bỏ qua wikilink/nhúng/heading minh hoạ trong inline code hoặc code fence, 1 check YAML thật báo đúng file/dòng/cột, và 5 check **contract** đọc luật của chính bạn. Click một mục là mở đúng note đó. CLI `python integrity.py` trả exit **0 sạch · 1 có lỗi · 2 thiếu PyYAML**; thiếu dependency thì đèn báo degraded, không xanh giả. Bật phép kiểm YAML bằng `python -m pip install pyyaml`. Bật 5 check đọc policy: chép `docs/vault-rules.example.json` ra gốc vault thành `vault-rules.json` (hoặc vào `.graph3d/`, hoặc trỏ `GRAPH3D_VAULT_RULES`) rồi **sửa theo vocabulary của bạn** — đây là bản mẫu, không phải bản dùng ngay; mỗi check chỉ đọc phần luật của nó nên khai một khoá là sáng đúng một đèn; không có file thì 5 đèn policy tự tắt êm, còn YAML + 4 check cấu trúc vẫn chạy.

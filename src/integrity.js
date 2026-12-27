@@ -11,8 +11,8 @@ import { wsOpen } from './workspace.js';
 
 let DB = null;
 
-/* 🟢 sạch · 🔴 có vấn đề · ⚠ checker bắt buộc tắt · ⚪ luật tùy chọn chưa khai */
-function lamp(c) { return !c.available ? (c.critical ? '⚠' : '⚪') : (c.total ? '🔴' : '🟢'); }
+/* ok = sạch · bad = có vấn đề · warn = checker bắt buộc đang tắt · off = luật tùy chọn chưa khai */
+function lamp(c) { return !c.available ? (c.critical ? 'warn' : 'off') : (c.total ? 'bad' : 'ok'); }
 
 /* Mở mục lỗi: note → Reader; file khác → tab mới qua /asset (như cây vault).
    Không phải mục nào cũng là node trên graph: mục "ngoại lệ mồ côi" trỏ thẳng tới
@@ -44,7 +44,7 @@ function cText(c, field) {
 }
 
 function checkBlock(c) {
-  const head = `<div class="itg-h"><span class="lp">${lamp(c)}</span>` +
+  const head = `<div class="itg-h"><span class="lp ${lamp(c)}"></span>` +
     `<b>${esc(cText(c, 'label'))}</b><span class="n">${c.available ? c.total : '—'}</span></div>`;
   let body;
   if (!c.available) {
@@ -58,7 +58,7 @@ function checkBlock(c) {
       ? `<div class="itg-desc">${tr('itg.more', { n: c.total - c.list.length })}</div>` : '';
     body = `<div class="itg-desc">${esc(cText(c, 'desc'))}</div>` +
       `<div class="itg-items">${c.list.map(itemRow).join('')}</div>${more}` +
-      `<div class="itg-fix">🛠 ${esc(cText(c, 'fix'))}</div>`;
+      `<div class="itg-fix">${esc(cText(c, 'fix'))}</div>`;
   }
   return `<div class="itg-check${c.total && c.available ? ' bad' : ''}">${head}${body}</div>`;
 }

@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Test xep dao theo nhom mau (W09) — chay CHINH src/cluster-layout.js bang Node.
 Bao ve: nhin tu goc camera mac dinh, xoay goc nao note khac mau cung khong lan vao nhau; note ve
-dung dao mau va dung muc luc cua no; cung du lieu thi luon cung mot ban do; camera thu du moi note.
+dung dao mau va dung muc luc cua no; cung du lieu thi luon cung mot ban do; camera thu du moi note;
+nhan ten note khong de nhau va khong nhan nao bi an oan.
 Do TREN MAN HINH chu khong do trong khong gian: ban cu dat 92% trong khong gian ma mat van thay lan."""
 import json, os, pathlib, shutil, subprocess, sys
 sys.dont_write_bytecode = True
@@ -19,7 +20,7 @@ def check(name, cond, info=""):
         fails.append(name)
 
 JS = r"""
-import { buildIslands, fitView } from %s;
+import { buildIslands, fitView, pickLabels } from %s;
 let seed = 7;
 const rnd = n => (seed = (seed * 48271) %% 2147483647) %% n;
 const HUB = 'Index / MOC', nodes = [], links = [];
@@ -74,6 +75,8 @@ const where = m => JSON.stringify([...m.targets].map(([n, p]) => [n.id, p.x.toFi
 const mixed = xs => xs.map(x => [rnd(1e6), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
 const bald = { nodes: plain.map(n => ({ ...n, group: 'X' })), links: links.filter(l => plain.some(n => n.id === l.source) && plain.some(n => n.id === l.target)) };
 const B = buildIslands(bald);
+const asks = Array.from({ length: 400 }, () => ({ x: rnd(1200), y: rnd(700), w: 30 + rnd(40), h: 7, rank: rnd(50) }));
+const kept = [...pickLabels(asks)], over = (p, q) => Math.abs(p.x - q.x) <= p.w + q.w && Math.abs(p.y - q.y) <= p.h + q.h;
 console.log(JSON.stringify({
   color: pure(plain, n => n.group),
   shelf: pure(plain.filter(n => n.group === 'A' && n !== lost), n => flower(n).key),
@@ -86,6 +89,8 @@ console.log(JSON.stringify({
   frame: [wide / lens.side, high / lens.up, low / lens.down],
   bald: B.islands[0].flowers.map(f => f.leaves.length).sort((x, y) => y - x),
   none: buildIslands({ nodes: [], links: [] }),
+  crash: kept.filter(p => kept.some(q => q !== p && over(p, q))).length,
+  wronged: asks.filter(p => !kept.includes(p) && !kept.some(q => over(p, q) && q.rank >= p.rank)).length, kept: kept.length,
 }));
 """
 
@@ -112,6 +117,8 @@ if node:
     check("CL camera thu du moi note o moi goc xoay ma van vua khit", 0.97 <= max(fr) <= 1.0001, fr)
     check("CL vault khong co muc luc thi moi thu muc cap mot la mot bong",
           o.get("bald") == [31, 17, 12, 11] and o.get("none", 1) is None, o.get("bald"))
+    check("CL nhan hien ra khong de nhau, nhan bi an la vi co nhan quan trong hon dung do",
+          [o.get("crash"), o.get("wronged")] == [0, 0] and o.get("kept", 0) > 40, [o.get(k) for k in ("crash", "wronged", "kept")])
 else:
     print("[SKIP] CL bo cuc dao mau — may khong co Node (app van chi can Python)")
 

@@ -52,7 +52,7 @@ const fetch = async (url, opt) => {
 const doc = { hidden: false, get activeElement() { return active; }, getElementById: () => null,
   addEventListener: (k, f) => { docOn[k] = f; } };
 const deps = {
-  './state.js': { $, esc: x => String(x), byId: new Map(), focusInto() {}, restoreFocus() {} },
+  './state.js': { $, esc: x => String(x), icon: x => x, byId: new Map(), focusInto() {}, restoreFocus() {} },
   './i18n.js': { tr: (k, v) => k + (v && v.n !== undefined ? '=' + v.n : '') },
   './workspace.js': { wsOpen() {} },
 };

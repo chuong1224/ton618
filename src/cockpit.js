@@ -5,13 +5,15 @@
    (contract P4.3) — driver ở đây chỉ backpressure (queue agent đầy thì chờ).
    Mở thanh tua = ẩn #hint + #layout-fab (:root.tl-open) — bài học va chạm dải
    đáy 13/07 (hint đè cụm nút). Dashboard = modal pattern #qs, Esc bắt capture. */
-import { byId, $, esc, ICONS, focusInto, restoreFocus } from './state.js';
+import { byId, $, esc, icon, ICONS, focusInto, restoreFocus } from './state.js';
 import { tr } from './i18n.js';
 import { flyTo } from './graph.js';
 import { agentFlow, endAgentFlow, agentTrails, agentHit } from './effects.js';
 import { agentVisible, agentColor, agentBadge, fmtDur } from './activity.js';
 
 const SPEEDS = [1, 2, 4];
+/* Tooltip (thuộc tính title) chỉ nhận chữ, không nhận icon. */
+const TYPE_NAMES = { read: tr('ev.read'), search: tr('ev.search'), edit: tr('ev.edit') };
 
 /* ---------- state thanh tua ---------- */
 let tl = null;        // {day, events, t0, t1, idx, curTs, playing, timer, speed}
@@ -19,7 +21,7 @@ let tl = null;        // {day, events, t0, t1, idx, curTs, playing, timer, speed
 const fmtDay = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—';
 const fmtClock = ts => new Date((ts || 0) * 1000).toTimeString().slice(0, 8);
 // event từ journal máy KHÁC (log 2 máy sync qua vault, 16/07) → ghi rõ tên máy
-const hostHint = e => (tl && e.host && e.host !== tl.host) ? ` · 🖥 ${esc(e.host)}` : '';
+const hostHint = e => (tl && e.host && e.host !== tl.host) ? ` · ${esc(e.host)}` : '';
 const stemOf = f => {
   const n = byId.get(f);
   return n ? n.stem : (f || '').split('/').pop().replace(/\.md$/i, '');
@@ -49,7 +51,7 @@ function buildTrack() {
   $('tl-dots').innerHTML = tl.events.map(e => {
     const c = agentColor(e.agent);
     return `<div class="tl-dot" style="left:${(frac(e.ts) * 100).toFixed(2)}%;background:${c};color:${c}"` +
-           ` title="${fmtClock(e.ts)} · ${ICONS[e.type] || ''} ${esc(stemOf(e.file))} · ${esc(e.agent)}${hostHint(e)}"></div>`;
+           ` title="${fmtClock(e.ts)} · ${TYPE_NAMES[e.type] || ''} ${esc(stemOf(e.file))} · ${esc(e.agent)}${hostHint(e)}"></div>`;
   }).join('');
 }
 function setCursor(ts) {
@@ -148,6 +150,7 @@ export function closeTimeline() {
 }
 
 /* ---------- dashboard hiệu quả truy xuất ---------- */
+const byType = t => `${tr('ck.a.types')}: ${t.read} / ${t.search} / ${t.edit}`;
 function tile(v, label, title, warn) {
   return `<div class="tile${warn ? ' warn' : ''}"${title ? ` title="${esc(title)}"` : ''}>` +
          `<b>${esc(String(v))}</b><span>${esc(label)}</span></div>`;
@@ -160,7 +163,7 @@ function renderDash(d) {
     return;
   }
   let html = '<div id="dash-tiles">' +
-    tile(d.total, tr('ck.t.hits'), `👁${d.by_type.read} · 🔎${d.by_type.search} · ✏️${d.by_type.edit}`) +
+    tile(d.total, tr('ck.t.hits'), byType(d.by_type)) +
     tile(d.distinct, tr('ck.t.distinct')) +
     tile(d.chains, tr('ck.t.chains')) +
     tile(fmtDur(d.span_total), tr('ck.t.span')) +
@@ -172,15 +175,15 @@ function renderDash(d) {
       const tot = h.read + h.search + h.edit;
       const seg = t => h[t] ? `<i class="${t[0]}" style="height:${Math.max(2, Math.round(56 * h[t] / maxH))}px"></i>` : '';
       return `<div class="dh-col" title="${String(i).padStart(2, '0')}:00 — ${tr('ck.hits', { n: tot })}` +
-             (tot ? ` (👁${h.read} 🔎${h.search} ✏️${h.edit})` : '') + '">' +
+             (tot ? ` · ${byType(h)}` : '') + '">' +
              seg('read') + seg('search') + seg('edit') + '</div>';
     }).join('') +
     '</div><div id="dash-hlab"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>';
-  html += '<div class="dash-h">Theo agent</div>' + d.agents.map(a =>
+  html += `<div class="dash-h">${tr('ck.h.agents')}</div>` + d.agents.map(a =>
     `<div class="dash-agent">${agentBadge(a.agent)}` +
-    `<span title="${tr('ck.a.types')}">👁${a.read} 🔎${a.search} ✏️${a.edit}</span>` +
-    `<span title="${tr('ck.t.distinct')}">📄${a.distinct}</span>` +
-    `<span title="${tr('ck.t.chains')}">⛓${a.chains}</span>` +
+    `<span title="${tr('ck.a.types')}">${icon('eye')}${a.read} ${icon('search')}${a.search} ${icon('pen')}${a.edit}</span>` +
+    `<span title="${tr('ck.t.distinct')}">${icon('note')}${a.distinct}</span>` +
+    `<span title="${tr('ck.t.chains')}">${icon('chain')}${a.chains}</span>` +
     (a.rereads ? `<span class="rr" title="${tr('ck.t.rereads')}">⟳${a.rereads}</span>` : '') +
     (a.reedits ? `<span class="re" title="${tr('ck.a.reedits')}">✎${a.reedits}</span>` : '') +
     `<span class="m" title="${tr('ck.a.span')}">${fmtDur(a.span)}</span></div>`).join('');
@@ -191,7 +194,7 @@ function renderDash(d) {
       const stem = stemOf(t.file);
       const col = node ? node.color : 'var(--faint)';
       return `<div class="heatrow" data-file="${esc(t.file)}" title="${esc(stem)} · ${tr('ck.hits', { n: t.n })}` +
-             ` (👁${t.types.read} 🔎${t.types.search} ✏️${t.types.edit})">` +
+             ` · ${byType(t.types)}">` +
              `<span class="hn">${esc(stem)}</span><span class="hbar">` +
              `<span style="width:${Math.round(100 * t.n / mx)}%;background:${col}"></span></span>` +
              `<span class="hc">${t.n}</span></div>`;

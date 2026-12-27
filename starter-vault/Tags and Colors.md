@@ -16,12 +16,12 @@ Out of the box, these tags map to color groups on the 3D graph:
 
 | Tag | Color group | Good for |
 |---|---|---|
-| `research` | green | things you're studying |
-| `skill` | purple | how-to notes, snippets |
-| `personal` | pink | life stuff |
-| `vault-operation` | red | notes about maintaining the vault itself |
-| `index` | white | navigation hubs ([[Folders and Hubs]]) |
-| *(anything else / none)* | neutral | everything else |
+| `research` | moss green | things you're studying |
+| `skill` | coral | how-to notes, snippets |
+| `personal` | sand | life stuff |
+| `vault-operation` | lava orange | notes about maintaining the vault itself |
+| `index` | warm white, a glowing star | navigation hubs ([[Folders and Hubs]]) |
+| *(anything else / none)* | grey | everything else |
 
 Rules of thumb:
 
