@@ -40,6 +40,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #brand { position: absolute; top: 14px; left: 16px; z-index: 10; pointer-events: none;
   width: calc(var(--rail-w) - 16px); container-type: inline-size; }
 :root.rail-hidden #brand, :root.vault-empty #brand { width: min(440px, calc(100vw - 32px)); }
+/* Nền tối mềm sau logo: ngôi sao rất sáng bay ngang phía sau vẫn không nuốt chữ. Trời vốn đen nên lúc thường không thấy. */
+#brand::before { content: ""; position: absolute; inset: -14px -24px -8px -16px; z-index: -1;
+  background: linear-gradient(rgba(var(--ink),.86) 78%, transparent); mask: linear-gradient(90deg, #000 76%, transparent); }
 #brand h1 { margin: 0; font: 600 21px/1 var(--caps); letter-spacing: 5px; color: var(--text); display: flex; align-items: center; }
 /* Chữ O là vành sáng quanh hố đen, một bên rực hơn vì vật chất ở bên đó đang lao về phía người nhìn. Để đứng yên:
    cho nó xoay thì trình duyệt vẽ lại mỗi khung, mất khoảng 4 khung/giây trên laptop chạy pin. */
@@ -453,7 +456,7 @@ input[type=range] { width: 118px; accent-color: var(--accent); }
 .no-obsidian .rd-obsidian { display: none; }   /* máy không có Obsidian: link không mở được gì */
 .rd-x { flex: none; cursor: pointer; color: var(--faint); font-size: 15px; padding: 3px 2px 0 2px; }
 .rd-x:hover { color: var(--hot); }
-.rd-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 11px 15px 16px; }
+.rd-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 11px 15px 60px; }   /* đáy chừa chỗ cho cụm nút bố cục, dòng cuối vẫn cuộn lên đọc được */
 .rd-body::-webkit-scrollbar { width: 7px; }
 .rd-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 #reader .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
