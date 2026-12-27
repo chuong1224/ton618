@@ -9,7 +9,7 @@ Endpoint:
   /src/*         -> ES modules + CSS của UI (giai đoạn 0 Vault Cockpit — tách monolith)
   /vendor/*      -> thư viện three.js / 3d-force-graph / markdown-it (vendored, offline OK)
   /graph-data    -> quét vault, trả JSON nodes/links (build in-memory, không ghi file)
-  /vault-state   -> active vault + id ổn định + trạng thái khóa/cảnh báo
+  /vault-state   -> active vault + id ổn định + trạng thái khóa/cảnh báo + máy có Obsidian không
   POST /vault-pick -> native folder picker; lưu lựa chọn ngoài vault rồi exit 4 để
                     supervisor relaunch atomically trên cùng port
   /note?path=    -> markdown thô + mtime/size của 1 note (giai đoạn 1 Vault Cockpit — Reader)
@@ -208,6 +208,28 @@ def vault_file(rel, exts=None):
     except ValueError:                     # khác drive trên Windows
         return None
     return full if os.path.isfile(full) else None
+
+
+def program_exists(command):
+    """Lệnh mở link mà Windows đăng ký (`"D:\\App\\App.exe" "%1"`) có trỏ tới file còn thật không."""
+    command = (command or "").strip()
+    quoted = command.split('"')
+    return os.path.isfile(quoted[1] if len(quoted) > 2 else command.split(" ")[0])
+
+
+def obsidian_installed():
+    """Máy này mở được link `obsidian://` không; không thì UI ẩn nút "Mở trong Obsidian".
+
+    Gỡ Obsidian xong Windows vẫn giữ đăng ký link, nên phải kiểm cả file chương trình (W715).
+    Ngoài Windows chưa có cách kiểm chắc chắn thì giữ nút như cũ."""
+    if sys.platform != "win32":
+        return True
+    import winreg
+    try:
+        return program_exists(winreg.QueryValue(winreg.HKEY_CLASSES_ROOT,
+                                                r"obsidian\shell\open\command"))
+    except OSError:
+        return False
 
 
 def run_file_action(rel, action, platform=None, startfile=None, popen=None):
@@ -784,6 +806,7 @@ class Handler(BaseHTTPRequestHandler):
             # cho native picker. Browser khác origin không đọc được response (không CORS).
             state = dict(_VAULT_CTX)
             state["boot_id"] = BOOT_ID
+            state["obsidian"] = obsidian_installed()
             state["telemetry"] = "full" if APP_TELEMETRY else (
                 "stored" if (ACTIVE_JOURNAL_DIR or ACTIVE_HEAT_DIR) else "codex_only")
             self._send(200, json.dumps(state, ensure_ascii=False).encode("utf-8"))

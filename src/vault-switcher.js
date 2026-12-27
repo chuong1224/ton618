@@ -16,6 +16,7 @@ function applyState(d) {
   S.vaultPath = d.path || '';
   S.vaultLocked = !!d.locked;
   S.vaultWarning = d.warning || '';
+  document.documentElement.classList.toggle('no-obsidian', d.obsidian === false);  // nút ↗ của Reader
   // State v1.58.x chưa có namespace thuộc app vault lịch sử. Nếu user mở lần đầu
   // bằng `--vault <folder ngoài>`, giữ key cũ lại cho app vault thay vì rò sang ngoài.
   S.vaultMigrateLegacy = !d.app_vault || d.path === d.app_vault;

@@ -438,6 +438,7 @@ input[type=range] { width: 118px; accent-color: var(--magenta); }
   display: grid; place-items: center; border: 1px solid var(--border); text-decoration: none;
   background: linear-gradient(90deg, var(--magenta), var(--violet)); color: #fff; font-size: 13px;
   box-shadow: 0 0 10px rgba(255,46,151,.35); }
+.no-obsidian .rd-obsidian { display: none; }   /* máy không có Obsidian: link không mở được gì */
 .rd-x { flex: none; cursor: pointer; color: var(--faint); font-size: 15px; padding: 3px 2px 0 2px; }
 .rd-x:hover { color: var(--magenta); }
 .rd-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 11px 15px 16px; }

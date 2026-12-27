@@ -169,6 +169,7 @@ try:
     notes = [n["id"] for n in graph["nodes"] if n["kind"] == "note"]
     check("5 graph chi co note vault ngoai", notes == ["Only External.md"], notes)
     _, state = get_json(base + "/vault-state")
+    check("5 vault-state bao may co Obsidian khong", isinstance(state.get("obsidian"), bool), state)
     check("5 vault-state cho phep switch", state["path"] == os.path.realpath(external) and not state["locked"], state)
     bad_host = urllib.request.Request(base + "/vault-state", headers={"Host": "evil.example:%d" % port})
     try:

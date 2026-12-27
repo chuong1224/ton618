@@ -65,6 +65,16 @@ with mock.patch.object(SV.os.path, "realpath", side_effect=fake_realpath):
 for ext, want in [(".jpg", "image/jpeg"), (".webp", "image/webp"), (".pdf", "application/pdf")]:
     check("R MIME %s" % ext, SV.MIME.get(ext) == want, SV.MIME.get(ext))
 
+# W715: nut "Mo trong Obsidian" chi hien khi chuong trinh con that. Go Obsidian xong Windows
+# VAN giu dang ky link obsidian:// tro toi exe da mat; chi doc dang ky thi nut chet van hien.
+exe = os.path.join(SCRATCH, "App Co Dau Cach", "Obsidian.exe")
+os.makedirs(os.path.dirname(exe), exist_ok=True)
+open(exe, "wb").close()
+check("R lenh mo link tro toi chuong trinh con that", SV.program_exists('"%s" "%%1"' % exe))
+os.remove(exe)
+check("R chuong trinh da go hoac chua dang ky thi coi nhu khong co",
+      not SV.program_exists('"%s" "%%1"' % exe) and not SV.program_exists(""))
+
 # /src/* + /vendor/*: hang rao file tinh cua APP (P0.4). Thay contract grep 2e bam ten
 # bien (W426): app gia trong scratch co thu muc ANH EM vendor_old/src2 + file goc app —
 # bo os.sep khoi prefix thi `/vendor/../vendor_old/x` lot ra va case duoi do.
