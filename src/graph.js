@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { tr } from './i18n.js';
 import { S, byId, adjacency, tagOn, extOn, $, esc, idOf, linkKey, icon } from './state.js';
-import { glowSprite, glowTexture, coronaTexture, textSprite } from './sprites.js';
+import { glowSprite, glowTexture, coronaTexture, textSprite, sweepLabels } from './sprites.js';
 import { hue } from './look.js';
 import { bodyMaterial } from './bodies.js';
 import { pulses, hotLinks, visitFx, introWaiting } from './effects.js';
@@ -36,8 +36,7 @@ export function nodeObject(node) {
   group.add(glow); group.add(core);
   node.__core = core; node.__glow = glow; node.__label = null;
   if (node.kind !== 'file') {
-    const stem = node.stem.length > 30 ? node.stem.slice(0, 29) + '…' : node.stem;
-    const label = textSprite(stem, node.hub ? '#ffffff' : hue('note-name'), node.hub);
+    const label = textSprite(labelText(node), node.hub ? '#ffffff' : hue('note-name'), node.hub);
     label.center.set(0.5, 1 + (r * 1.06 + (node.hub ? 2.2 : 0.8)) / label.scale.y);   // dưới quả cầu THEO MÀN HÌNH, không bị chính nó che
     label.raycast = function (ray, hits) { if (this.material.visible) THREE.Sprite.prototype.raycast.call(this, ray, hits); };   // nhãn đang ẩn thì không bắt chuột
     group.add(label);
@@ -135,6 +134,9 @@ export function visibleData() {
   const links = S.all.links.filter(l => vis.has(idOf(l.source)) && vis.has(idOf(l.target)));
   return { nodes, links };
 }
+const labelText = n => n.stem.length > 30 ? n.stem.slice(0, 29) + '…' : n.stem;
+/* Note đổi tên hoặc bị xoá: huỷ ảnh chữ cũ. Gọi SAU applyFilters, tính trên S.all để note đang bị lọc không mất ảnh. */
+export const dropOldLabels = () => sweepLabels(new Set(S.all.nodes.filter(n => n.kind !== 'file').map(labelText)));
 export function applyFilters() {
   S.data = visibleData();
   indexData();

@@ -1,6 +1,7 @@
 /* sprites.js — texture + sprite helpers (thuần, không đụng state ngoài cache riêng) */
 import * as THREE from 'three';
 import { hue } from './look.js';
+import { labelCache } from './label-cache.js';
 
 export function memoCanvasTexture(cache, key, w, h, draw) {
   // Boilerplate chung của glow/ring/streak: cache theo màu → canvas → CanvasTexture
@@ -33,7 +34,7 @@ export function glowTexture(color) {
    Windows thiếu đúng một chữ thường tiếng Việt là "ỷ". */
 const FONT = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
 const FONT_CAPS = hue('caps');
-export function textSprite(text, color, big, caps) {
+function drawText(text, color, big, caps) {
   const fs = 56, pad = 18, c = document.createElement('canvas'), ctx = c.getContext('2d');
   const style = () => {
     ctx.font = `${caps ? 600 : big ? 600 : 500} ${fs}px ${caps ? FONT_CAPS : FONT}`;
@@ -49,12 +50,19 @@ export function textSprite(text, color, big, caps) {
   ctx.fillStyle = color; ctx.fillText(text, c.width / 2, c.height / 2 + 2);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+const labels = labelCache();
+export const sweepLabels = live => labels.sweep(live);
+export function textSprite(text, color, big, caps) {
+  // Tên đảo thì islands.js tự huỷ; tên note và tag giữ lại để dựng lại node không phải nạp lại ảnh (W727)
+  const tex = caps ? drawText(text, color, big, caps) : labels.take(text, color + (big ? '|big' : ''), () => drawText(text, color, big));
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
     'diffuseColor *= texture2D(map, vMapUv, -0.8);'); };          // nghiêng về mức ảnh nét hơn khi thu nhỏ
   mat.customProgramCacheKey = () => 'ton618-text';
   const sp = new THREE.Sprite(mat), h = big ? 5.6 : 4.2;
-  sp.scale.set(h * c.width / c.height, h, 1);
+  sp.scale.set(h * tex.image.width / tex.image.height, h, 1);
   sp.renderOrder = 15;                                            // chữ nằm trên đường nối
   return sp;
 }

@@ -3,7 +3,7 @@
 import { S, byId, adjacency, tagOn, tagOff, extOn, $, esc, GROUP_ORDER, groupName,
          vaultStoreGet, vaultStoreSet, vaultStoreRemove } from './state.js';
 import { tr } from './i18n.js';
-import { applyFilters, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, applyFolder, fitAll } from './graph.js';
+import { applyFilters, dropOldLabels, refreshAllNodes, refreshLinkStyles, updateStats, applyNodeState, physics, pauseRotate, setNeon, linkAux, applyFolder, fitAll } from './graph.js';
 import { folderCounts, ROOT_FOLDER } from './folder-filter.js';
 import { pulses, agentFlow, endAgentFlow } from './effects.js';
 import { pollChains, addFeedEvent } from './activity.js';
@@ -419,6 +419,7 @@ export async function refreshData() {
     S.all = fresh;
     buildUI();
     applyFilters();
+    dropOldLabels();
   } catch (e) {}
 }
 
