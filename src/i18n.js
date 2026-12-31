@@ -168,7 +168,7 @@ export const DICT = {
     'layout.fit': 'Toàn cảnh — thu toàn bộ graph vào khung hình',
     'layout.bung': 'Bố cục Bung — lực đẩy mạnh, không gian mở rộng',
     'layout.calm': 'Bố cục Calm — lực đẩy nhẹ, không gian gọn',
-    'layout.uni': 'Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note quây quanh mục lục của nó; rê chuột vào note để thấy đường nối sang đảo khác',
+    'layout.uni': 'Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note bay quanh mục lục của nó, hố đen TON 618 ở tâm; rê chuột vào note để dừng lại và thấy đường nối sang đảo khác',
 
     /* --- dải 4 nút + bảng + nhãn đang lọc + thống kê (W701) --- */
     'panel.close': 'Đóng bảng (Esc)',
@@ -276,6 +276,8 @@ export const DICT = {
     'fx.h2': 'Hiệu ứng',
     'fx.neon': 'Độ rực ánh sáng',
     'fx.rotate': 'Tự xoay không gian',
+    'fx.orbit': 'Note bay quanh mục lục',
+    'fx.hole': 'Hố đen TON 618',
     'fx.follow': 'Camera bám theo agent',
     'fx.labels': 'Nhãn tên note',
     'fx.particles': 'Hạt chạy trên liên kết',
@@ -624,7 +626,7 @@ export const DICT = {
     'layout.fit': 'Fit — bring the whole graph into view',
     'layout.bung': 'Spread layout — strong repulsion, roomy space',
     'layout.calm': 'Calm layout — gentle repulsion, compact space',
-    'layout.uni': 'Universe layout — every colour group is a named island, notes gather around their index; hover a note to see its links to other islands',
+    'layout.uni': 'Universe layout — every colour group is a named island, notes orbit their index, and the TON 618 black hole sits in the middle; hover a note to pause it and see its links to other islands',
 
     'panel.close': 'Close panel (Esc)',
     'rail.aria': 'Control panel',
@@ -724,6 +726,8 @@ export const DICT = {
     'fx.h2': 'Effects',
     'fx.neon': 'Glow intensity',
     'fx.rotate': 'Auto-rotate the space',
+    'fx.orbit': 'Notes orbit their index',
+    'fx.hole': 'TON 618 black hole',
     'fx.follow': 'Camera follows the agent',
     'fx.labels': 'Note labels',
     'fx.particles': 'Particles along links',

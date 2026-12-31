@@ -5,12 +5,13 @@ import { applyI18n, initLangSwitch } from './i18n.js';
 import { initGraph, physics, addBloom, visibleData, indexData, updateStats,
          nodeOnScreen, followFlyTo } from './graph.js';
 import { buildSky } from './sky.js';
+import { buildBlackHole } from './black-hole.js';
 import { fxLoop, startIntro, scheduleAmbient, agentTrails, agentFlow, replayFlow,
          updateTrails, updateWarps, spawnWarp, warps } from './effects.js';
 import { pollActivity, pollChains } from './activity.js';
 import { pollHeat } from './heat.js';
 import { buildUI, initPanel, openPanelTab, initDemo, restoreExtOnFromStorage, restoreTagOffFromStorage,
-         restoreGroupFromStorage, restoreFolderFromStorage, sectVisible, refreshData,
+         restoreGroupFromStorage, restoreFolderFromStorage, restoreSwitches, sectVisible, refreshData,
          initReload } from './ui.js';
 import { initReader, openReader, closeReader } from './reader.js';
 import { initFinder, openSwitcher, closeSwitcher, buildTree } from './finder.js';
@@ -40,6 +41,7 @@ async function boot() {
   restoreGroupFromStorage();             // lọc nhóm màu (legend) — trước visibleData/initGraph
   restoreFolderFromStorage();            // W03: lọc thư mục — trước indexData (nơi tính tập được hiện)
   restoreExtOnFromStorage();             // đuôi file: nhớ lần bật cuối (localStorage)
+  restoreSwitches();                     // hố đen và quỹ đạo — trước initGraph (nơi tính bố cục)
   S.data = visibleData();
   indexData();
 
@@ -58,6 +60,7 @@ async function boot() {
 
   physics('uni', true);           // 🪐 là mặc định: note sinh thẳng ở đảo của nó
   buildSky();
+  buildBlackHole();
   await addBloom();
   initWorkspace();                // giai đoạn 4 Vault Cockpit: tabs/pane + ghim + lịch sử đọc
   buildUI();                      // (buildTree bên trong render cả section Ghim/Gần đây)
@@ -87,7 +90,8 @@ async function boot() {
   }
   scheduleAmbient();               // Ư6.2: sao băng nền 40–90s/lần khi nhàn rỗi
   updateStats();
-  requestAnimationFrame(fxLoop);
+  fxLoop(performance.now());       // đặt camera và hố đen trước, rồi mới cho vẽ khung đầu tiên
+  S.Graph.resumeAnimation();
   // Poll có điều kiện: tab ẩn nghỉ hết; chains chỉ khi section chuỗi đang NHÌN THẤY (W701:
   // bảng mở + đúng nút + không gập); heat thêm trường hợp heatMode bật (node highlight cần
   // data kể cả lúc bảng đóng). 🩺 chỉ số ở thang ngày/tuần nên không poll nền: đo khi mở

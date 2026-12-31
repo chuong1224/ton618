@@ -1377,6 +1377,12 @@ def _watch_source():
             pending, count = None, 0   # nguồn đang ghi dở → chờ bản hoàn chỉnh
 
 
+class Server(ThreadingHTTPServer):
+    """Hàng chờ kết nối mặc định của thư viện chỉ có 5 chỗ. Mở app là trình duyệt xin hơn 50 file một lúc; nhiều cửa sổ
+    cùng mở thì kết nối đến sau bị từ chối, hụt đúng main.js là màn hình đen mà không báo gì (W736)."""
+    request_queue_size = 128
+
+
 def main():
     global _httpd
     ap = argparse.ArgumentParser()
@@ -1391,7 +1397,7 @@ def main():
         pass
 
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+        server = Server(("127.0.0.1", args.port), Handler)
     except OSError as e:
         # Port đã bị process khác giữ — exit 75 để supervisor xử lý (nhường / giết zombie).
         print("KB Graph 3D: port %d dang bi giu (%s) -> exit 75" % (args.port, e))

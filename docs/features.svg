@@ -13,9 +13,9 @@
     <rect x="60"  y="130" width="255" height="180" rx="14" fill="#17110d" stroke="#ff6f42" stroke-opacity="0.55"/>
     <g transform="translate(84 153.64) scale(1.170)" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M12 5.5c4.5 0 7 2.7 7 6.2M12 18.5c-4.5 0-7-2.7-7-6.2M5.5 7.5C7.5 4.2 11 3 14 3.5M18.5 16.5c-2 3.3-5.5 4.5-8.5 4"/></g><text x="122" y="176" font-size="16" font-weight="700" fill="#fff3e4">3D graph</text>
     <text x="84" y="206" font-size="12.5" fill="#b5a08c">Every index is a star, and its</text>
-    <text x="84" y="224" font-size="12.5" fill="#b5a08c">notes are planets lit by it ·</text>
-    <text x="84" y="242" font-size="12.5" fill="#b5a08c">one island per colour group ·</text>
-    <text x="84" y="260" font-size="12.5" fill="#b5a08c">note names make room</text>
+    <text x="84" y="224" font-size="12.5" fill="#b5a08c">notes orbit it on dust belts ·</text>
+    <text x="84" y="242" font-size="12.5" fill="#b5a08c">a black hole bends the light at</text>
+    <text x="84" y="260" font-size="12.5" fill="#b5a08c">the centre</text>
   </g>
   <g>
     <rect x="335" y="130" width="255" height="180" rx="14" fill="#17110d" stroke="#ffd98a" stroke-opacity="0.55"/>

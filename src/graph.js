@@ -13,7 +13,9 @@ import { openFileActions } from './file-actions.js';
 import { shownIds } from './folder-filter.js';
 import { initLinkBatch, markLinksDirty } from './link-batch.js';
 import { noteRadius } from './cluster-layout.js';
-import { islandLink, islandFade, islandsRefresh, islandsOff, frameIslands, fromAbove } from './islands.js';
+import { islandLink, islandFade, islandsRefresh, islandsOff, frameIslands, fromAbove, dive } from './islands.js';
+import { onHole } from './black-hole.js';
+import { initOrbits, ride } from './orbits.js';
 
 /* ---------- node 3D object (theo kind) ---------- */
 export function nodeObject(node) {
@@ -39,6 +41,7 @@ export function nodeObject(node) {
     const label = textSprite(labelText(node), node.hub ? '#ffffff' : hue('note-name'), node.hub);
     label.center.set(0.5, 1 + (r * 1.06 + (node.hub ? 2.2 : 0.8)) / label.scale.y);   // dưới quả cầu THEO MÀN HÌNH, không bị chính nó che
     label.raycast = function (ray, hits) { if (this.material.visible) THREE.Sprite.prototype.raycast.call(this, ray, hits); };   // nhãn đang ẩn thì không bắt chuột
+    label.material.visible = false;            // labelRoom (islands.js) nạp ảnh chữ rồi mới cho hiện
     group.add(label);
     node.__label = label;
   }
@@ -193,7 +196,7 @@ export function physics(mode, first) {
   // File node gần như không đẩy — kẻo 100+ ảnh nổ tung layout và văng ra xa
   // Note co giãn theo degree (V2): hệ số TÁI ĐỊNH TÂM quanh 1 (lá ~0.5, hub trần ×3) —
   // nếu mọi note cùng ≥1 (bản nháp 1+0.35√deg) là bơm phồng toàn cục, graph nổ ×2.4
-  // W09: 🪐 mỗi note đã có chỗ riêng, đẩy mạnh là xô nhau khỏi bông — chỉ giữ chút xíu cho đỡ cứng
+  // W09: 🪐 mỗi note đã có chỗ riêng, đẩy mạnh là xô nhau khỏi quỹ đạo — chỉ giữ chút xíu cho đỡ cứng
   S.Graph.d3Force('charge').strength(n =>
     n.kind === 'file' ? -10
       : uni ? -6
@@ -340,10 +343,12 @@ export function flyTo(node, ms) {
   const d = 150 + (node.__r || 3) * 10;
   const len = Math.hypot(node.x, node.y, node.z) || 1;
   const k = 1 + d / len;
+  ride(node);
   S.Graph.cameraPosition(S.islands ? fromAbove(node, d) : { x: node.x * k, y: node.y * k, z: node.z * k }, node, ms);
   pauseRotate();
 }
 export function fitAll(ms) {          // ⌖ Toàn cảnh, lọc thư mục, lúc mở app
+  ride(null);
   if (S.islands) frameIslands(ms); else S.Graph.zoomToFit(ms, 70);
 }
 let rotateTimer = null;
@@ -438,6 +443,8 @@ export function initGraph() {
       else if (n.kind === 'file') openFileActions(n);
       else flyTo(n, 1000);
     })
+    .showPointerCursor(o => !!o)                  // có onBackgroundClick là thư viện coi cả nền trời như bấm được
+    .onBackgroundClick(e => { if (onHole(e.clientX, e.clientY)) { ride(null); dive(1800); pauseRotate(); } })
     .onNodeHover(n => { S.hoverNode = n || null; refreshLinkStyles(); document.body.style.cursor = n ? 'pointer' : 'default'; })
     .onNodeDragEnd(n => { n.fx = n.x; n.fy = n.y; n.fz = n.z; })
     .graphData(S.data);
@@ -467,13 +474,17 @@ export function initGraph() {
   S.Graph.d3Force('collide', collide);            // V3: chống chồng node — luôn bật
   S.Graph.onEngineTick(softTick);                 // V4a: đồng hồ đếm lùi soft window theo tick engine
 
+  initOrbits();
   S.Graph.controls().autoRotate = true;
   S.Graph.controls().autoRotateSpeed = 0.45;
   // Ư1.1: thao tác chuột/chạm/lăn trên canvas → follow nhường quyền camera (xem followFlyTo)
   ['pointerdown', 'wheel'].forEach(evt =>
     $('graph').addEventListener(evt, () => { lastUserCam = performance.now(); }, { passive: true }));
-  setTimeout(() => fitAll(1200), 1600);
+  $('graph').addEventListener('pointermove', e => { $('graph').style.cursor = onHole(e.clientX, e.clientY) ? 'pointer' : ''; }, { passive: true });
+  if (!introWaiting()) setTimeout(() => fitAll(1200), 1600);      // có màn mở đầu thì nó tự đưa camera ra toàn cảnh
 
   S.trailGroup = new THREE.Group();               // lớp vệt đường đi agent (v1.7)
   S.Graph.scene().add(S.trailGroup);
+  // Chưa vẽ vội: khung đầu mà tới trước khâu hậu kỳ thì shader phải dịch hai lần, 1,2 giây thay vì 0,65 (main.js cho chạy lại)
+  S.Graph.pauseAnimation();
 }

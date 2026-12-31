@@ -26,14 +26,16 @@ export const S = {
   folderIds: null,             // Set id được hiện theo selectedFolder; null = không lọc
   hoverNode: null,
   labelsOn: true,
-  particlesOn: true,
+  particlesOn: false,          // hạt chạy trên đường nối
   neon: 0.32,                  // "Độ rực ánh sáng" 0..1 — điều khiển bloom + quầng sao
   bloomPass: null,
   trailGroup: null,            // lớp vệt đường đi agent (v1.7)
   trailsOn: true,
+  holeOn: true,                // 🪐: hố đen TON 618 ở tâm
+  orbitOn: true,               // 🪐: note bay quanh mục lục của nó
   ambientOn: true,             // Ư6.2: sao băng nền khi nhàn rỗi
   heatMode: false,             // heatmap tần suất đang bật
-  islands: null,               // kết quả buildIslands khi 🪐 bật (chỗ đứng/đảo/bông); null = Bung / Calm
+  islands: null,               // kết quả buildIslands khi 🪐 bật (chỗ đứng/đảo/hệ hành tinh); null = Bung / Calm
   mode: 'uni',                 // bố cục đang chạy: 'uni' (🪐 Vũ Trụ — mặc định) | 'bung' | 'calm'
 };
 

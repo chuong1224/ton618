@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Test P4 fixes — parse_jsonl dung chung, build_heat qua aggregate, demojibake hits, glob MSIX. Scratch trong %TEMP%."""
-import json, os, sys, time
+import json, os, socket, sys, time
 sys.dont_write_bytecode = True   # khong sinh __pycache__ trong vault
 
 from _scratch import SCRATCH, G3D
@@ -131,5 +131,24 @@ for f in (LOG, fixed_name, hits, LOG + ".lock", outside):
 import shutil
 for d in (fake, codex_vault, os.path.dirname(codex_root)):
     shutil.rmtree(d, ignore_errors=True)
+# t6: hang cho ket noi. Mo app la trinh duyet xin hon 50 file mot luc; hang cho 5 cho cua thu vien thi ket noi thu sau
+# bi tu choi, hut dung main.js la man hinh den ma khong bao gi (W736). Chua serve_forever nen moi ket noi deu nam trong hang.
+srv = SV.Server(("127.0.0.1", 0), SV.Handler)
+cho = []
+for _ in range(40):
+    s = socket.socket()
+    s.settimeout(1.0)
+    cho.append(s)
+    try:
+        s.connect(srv.server_address)
+    except OSError as exc:
+        cho.append(exc)
+        break
+check("t6 40 ket noi don mot luc khong cai nao bi tu choi", len(cho) == 40, (len(cho) - 2, repr(cho[-1])))
+for s in cho:
+    if isinstance(s, socket.socket):
+        s.close()
+srv.server_close()
+
 print("\nTONG KET:", ("FAIL %d muc" % len(fails)) if fails else "ALL PASS")
 sys.exit(1 if fails else 0)

@@ -52,16 +52,18 @@ let now = 0;
 const hien = { id: 'hien', __threeObj: { scale: { x: 0.0001, setScalar(v) { this.x = v; } } } }, an = { id: 'an' };
 const bong = { hub: null, x: 0, z: 0 }, nodes = [hien, an], none = () => {};
 const S = { data: { nodes }, islands: { islands: [{ nodes }], flowerOf: new Map(nodes.map(n => [n, bong])),
-  targets: new Map(nodes.map((n, i) => [n, { x: 20 * i, z: 0 }])) } };
+  targets: new Map(nodes.map((n, i) => [n, { x: 20 * i, z: 0 }])),
+  core: +process.argv[2], flowers: [{ x: 0, z: 0, sun: hien, all: nodes }] } };
 const deps = {
   three: { Vector3: class {}, Color: class {} }, './look.js': { COLORS: {} },
   './state.js': { S, byId: new Map(), adjacency: new Map(), linkKey: none },
   './sprites.js': { HOT: 1, glowSprite: none, glowTexture: none, ringTexture: none, streakTexture: none },
-  './graph.js': { applyNodeState: none, refreshLinkStyles: none, followFlyTo: none, linkAux: none, glowOp: none, nodeShown: n => n !== an },
-  './islands.js': { updateIslands: none }, './sky.js': { updateSky: none }, './link-batch.js': { emitParticle: none, reveal: { value: 1 } },
+  './graph.js': { applyNodeState: none, refreshLinkStyles: none, followFlyTo: none, linkAux: none, glowOp: none, nodeShown: n => n !== an, fitAll: none },
+  './orbits.js': { updateOrbits: none }, './black-hole.js': { updateBlackHole: none, feed: none, glow: { power: 0 } },
+  './islands.js': { updateIslands: none, pullBack: none }, './sky.js': { updateSky: none }, './link-batch.js': { emitParticle: none, reveal: { value: 1 } },
   './heat.js': { heatActive: none }, './activity.js': { agentColor: none },
 };
-const ctx = vm.createContext({ console, Map, Math, performance: { now: () => now }, matchMedia: () => ({ matches: false }), requestAnimationFrame: none });
+const ctx = vm.createContext({ console, Map, Math, performance: { now: () => now }, matchMedia: () => ({ matches: false }), requestAnimationFrame: none, addEventListener: none, removeEventListener: none });
 const mod = new vm.SourceTextModule(fs.readFileSync(process.argv[1], 'utf8'), { context: ctx });
 (async () => {
   await mod.link(name => new vm.SyntheticModule(Object.keys(deps[name]), function () {
@@ -70,17 +72,18 @@ const mod = new vm.SourceTextModule(fs.readFileSync(process.argv[1], 'utf8'), { 
   await mod.evaluate();
   const { startIntro, introWaiting, fxLoop } = mod.namespace;
   startIntro();
-  for (now = 1; now < 3000; now += 50) fxLoop(now);
-  console.log(JSON.stringify({ co: hien.__threeObj.scale.x, cho: introWaiting(), duongNoi: deps['./link-batch.js'].reveal.value }));
+  for (now = 1; now < 6000; now += 50) fxLoop(now);
+  console.log(JSON.stringify({ co: hien.__threeObj.scale.x, cho: introWaiting(), duongNoi: deps['./link-batch.js'].reveal.value, hoDen: deps['./black-hole.js'].glow.power }));
 })().catch(e => { console.error(e.stack); process.exitCode = 1; });
 """
 
 node = shutil.which("node")
 if node:
-    p = subprocess.run([node, "--experimental-vm-modules", "--eval", MO_DAU, os.path.join(G3D, "src", "effects.js")],
-                       capture_output=True, text=True, encoding="utf-8")
-    check("FF mo app khi dang loc: note duoc loc va duong noi hien du, man mo dau tu ket thuc",
-          p.stdout.strip() == '{"co":1,"cho":false,"duongNoi":1}', p.stdout.strip() or p.stderr[-400:])
+    for ten, tam in (("co ho den", "380"), ("tat ho den", "0")):
+        p = subprocess.run([node, "--experimental-vm-modules", "--eval", MO_DAU, os.path.join(G3D, "src", "effects.js"), tam],
+                           capture_output=True, text=True, encoding="utf-8")
+        check("FF mo app khi dang loc (%s): note duoc loc, duong noi va ho den hien du, man mo dau tu ket thuc" % ten,
+              p.stdout.strip() == '{"co":1,"cho":false,"duongNoi":1,"hoDen":1}', p.stdout.strip() or p.stderr[-400:])
     mod = os.path.join(SCRATCH, "folder-filter.mjs")
     shutil.copyfile(os.path.join(G3D, "src", "folder-filter.js"), mod)
     js = JS % json.dumps(pathlib.Path(mod).resolve().as_uri())

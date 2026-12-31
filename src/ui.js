@@ -86,6 +86,23 @@ export function restoreFolderFromStorage() {
   } catch (e) {}
 }
 
+/* Công tắc đổi hẳn bộ mặt bản đồ thì nhớ qua phiên, chỉ lưu khi khác mặc định (khai ở state.js). Máy đặt "giảm chuyển
+   động" thì note đứng yên, nhưng không ghi vào bộ nhớ: bỏ cài đặt đó là note bay lại. */
+const SWITCHES = { 'sw-orbit': 'orbitOn', 'sw-hole': 'holeOn', 'sw-particles': 'particlesOn' };
+const usual = { ...S };
+const switchKey = id => `kbgraph3d.${id}.v1`;
+function keepSwitch(id, on) {
+  const key = SWITCHES[id]; S[key] = on;
+  try { if (on === usual[key]) localStorage.removeItem(switchKey(id)); else localStorage.setItem(switchKey(id), on ? 'on' : 'off'); } catch (e) {}
+}
+export function restoreSwitches() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) S.orbitOn = false;
+  for (const [id, key] of Object.entries(SWITCHES)) {
+    try { const kept = localStorage.getItem(switchKey(id)); if (kept) S[key] = kept === 'on'; } catch (e) {}
+    $(id).classList.toggle('on', S[key]);
+  }
+}
+
 /* ---------- W701: dải 4 nút + bảng ----------
    Cột phải cố định đã bỏ: 4 nút (#rail) mỗi nút mở một nhóm section trong CÙNG một
    #panel (`data-tab` trên nút và trên .sect phải khớp nhau). Bảng luôn ĐÓNG khi mở app —
@@ -343,9 +360,11 @@ export function buildUI() {
     el.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); el.click(); } };
   };
   sw('sw-rotate', on => { S.Graph.controls().autoRotate = on; });
+  sw('sw-orbit', on => keepSwitch('sw-orbit', on));
+  sw('sw-hole', on => { keepSwitch('sw-hole', on); if (S.islands) { physics(S.mode); fitAll(1200); } });
   sw('sw-follow', () => {});
   sw('sw-labels', on => { S.labelsOn = on; S.data.nodes.forEach(applyNodeState); });
-  sw('sw-particles', () => { S.particlesOn = $('sw-particles').classList.contains('on'); refreshLinkStyles(); });
+  sw('sw-particles', on => { keepSwitch('sw-particles', on); refreshLinkStyles(); });
   sw('sw-trails', on => { S.trailsOn = on; if (S.trailGroup) S.trailGroup.visible = on; });
   sw('sw-ambient', on => { S.ambientOn = on; });
   sw('sw-heat', on => { S.heatMode = on; if (on) pollHeat(); refreshAllNodes(); });

@@ -5,9 +5,11 @@ import * as THREE from 'three';
 import { S, byId, adjacency, linkKey } from './state.js';
 import { COLORS } from './look.js';
 import { HOT, glowSprite, glowTexture, ringTexture, streakTexture } from './sprites.js';
-import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp, nodeShown } from './graph.js';
-import { updateIslands } from './islands.js';
+import { applyNodeState, refreshLinkStyles, followFlyTo, linkAux, glowOp, nodeShown, fitAll } from './graph.js';
+import { updateIslands, pullBack } from './islands.js';
 import { updateSky } from './sky.js';
+import { updateOrbits } from './orbits.js';
+import { updateBlackHole, feed, glow } from './black-hole.js';
 import { emitParticle, reveal } from './link-batch.js';
 import { heatActive } from './heat.js';
 import { agentColor } from './activity.js';
@@ -16,32 +18,53 @@ export const pulses = [];                       // {node, t0, dur, color}
 export const hotLinks = new Map();              // "sourceId|targetId" -> expiry ms (key ổn định — link object bị thay mới sau refreshData)
 
 /* ---------- mở màn ----------
-   Từng đảo bật sáng: mục lục trước, note bung ra theo khoảng cách tới mục lục, đường nối sáng dần theo. Chưa tới
-   2 giây, chạy một lần lúc mở app. Co giãn ở nhóm ngoài cùng nên không đụng trạng thái lọc/heatmap/agent bên trong. */
-let introAt = 0;                                // 0 = không chạy · -1 = chờ thư viện dựng xong node · >0 = lúc bắt đầu
+   Mở ra sát hố đen lúc đĩa của nó bùng sáng, rồi camera lùi dần ra toàn cảnh: các hệ bật sáng từ trong ra ngoài, mục lục
+   trước, note bung theo quỹ đạo, đường nối sáng dần theo. Khoảng 3 giây, chạy một lần lúc mở app; bấm, lăn chuột hay gõ
+   phím là bỏ qua. Co giãn ở nhóm ngoài cùng nên không đụng trạng thái lọc/heatmap/agent bên trong. */
+const BURN = 1000, PULL = 2200;                 // ms: đĩa bùng sáng, camera lùi
+let introAt = 0, bornAt = 0;                    // introAt: 0 = không chạy · -1 = chờ thư viện dựng xong node · >0 = lúc bắt đầu lùi
+const SKIP = ['pointerdown', 'wheel', 'keydown'];
 export function startIntro() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   introAt = -1; reveal.value = 0;               // chưa có note thì chưa vẽ đường nối
+  if (S.holeOn) glow.power = 0;
+  SKIP.forEach(e => addEventListener(e, skipIntro, { passive: true, capture: true }));
 }
-function endIntro() { introAt = 0; reveal.value = 1; }
+function endIntro() {
+  introAt = 0; reveal.value = 1; glow.power = 1;
+  SKIP.forEach(e => removeEventListener(e, skipIntro, { capture: true }));
+}
+function skipIntro() {
+  if (!introAt) return;
+  S.data.nodes.forEach(n => n.__threeObj && n.__threeObj.scale.setScalar(1));
+  endIntro();
+  if (S.islands) fitAll(500);
+}
 export const introWaiting = () => introAt !== 0;
+const part = (t, from, ms) => Math.min(1, Math.max(0, (t - from) / ms));
 function updateIntro(now) {
   if (!introAt) return;
-  if (!S.islands) { S.data.nodes.forEach(n => n.__threeObj && n.__threeObj.scale.setScalar(1)); endIntro(); return; }
+  if (!S.islands) { skipIntro(); return; }
+  const deep = S.islands.core > 0;              // tắt hố đen thì chỉ còn phần bật sáng, camera đi như thường
+  if (!bornAt) bornAt = now;
+  glow.power = part(now, bornAt + 100, BURN) ** 2;
   if (introAt < 0) {                            // chỉ chờ node ĐANG HIỆN: node bị lọc thư mục ẩn thì thư viện không dựng hình cho nó
-    if (S.data.nodes.some(n => nodeShown(n) && !n.__threeObj)) return;
+    if (deep) pullBack(0);
+    if (S.data.nodes.some(n => nodeShown(n) && !n.__threeObj) || (deep && now - bornAt < BURN)) return;
     introAt = now;
+    if (!deep) fitAll(1200);
   }
-  reveal.value = Math.min(1, Math.max(0, (now - introAt - 250) / 900));
-  let busy = false;
-  S.islands.islands.forEach((I, i) => I.nodes.forEach(n => {
-    const o = n.__threeObj; if (!o) return;
-    const f = S.islands.flowerOf.get(n), t = S.islands.targets.get(n);
-    const wait = 120 + i * 75 + (f && f.hub !== n && t ? 160 + Math.hypot(t.x - f.x, t.z - f.z) * 3.4 : 0);
-    const k = Math.min(1, Math.max(0, (now - introAt - wait) / 520));
-    if (k < 1) busy = true;
-    const e = 1 - Math.pow(1 - k, 3); o.scale.setScalar(Math.max(0.0001, e * (1 + 0.22 * Math.sin(k * Math.PI))));
-  }));
+  const t = now - introAt, k = part(t, 0, PULL);
+  if (deep) pullBack(k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
+  reveal.value = part(t, 350, 1200);
+  let busy = k < 1;
+  for (const f of S.islands.flowers) for (const n of f.all) {
+    const o = n.__threeObj; if (!o) continue;
+    const at = S.islands.targets.get(n), out = n === f.sun ? 0 : 140 + Math.hypot(at.x - f.x, at.z - f.z) * 3;
+    const e = part(t, 200 + Math.max(0, Math.hypot(f.x, f.z) - S.islands.core) * 1.3 + out, 520);
+    if (e < 1) busy = true;
+    o.scale.setScalar(Math.max(0.0001, (1 - (1 - e) ** 3) * (1 + 0.22 * Math.sin(e * Math.PI))));
+  }
   if (!busy) endIntro();
 }
 
@@ -79,7 +102,9 @@ export function fxLoop(now) {
   const fnow = performance.now();
   updateIntro(fnow);
   updateSky(fnow);
+  updateOrbits(fnow);
   updateIslands();
+  updateBlackHole(fnow);
   updateVisits();
   updateTrails(fnow);
   updateSparks(fnow);
@@ -185,6 +210,7 @@ function arriveHop(tr, hop) {
   const n = byId.get(hop.nodeId);
   if (n) {
     burstFX(n, tr.color, true);                    // chớp trắng + 3 vòng sóng xung kích + tia lửa văng
+    if (S.trailsOn) feed(n, tr.color);
     pulses.push({ node: n, t0: now, dur: 900, color: COLORS[hop.type] || COLORS.read, soft: true });
     followFlyTo(n, 1100);
   }
@@ -231,7 +257,7 @@ function addTrailSeg(tr, fromId, toId, speedK, onArrive) {
   const body = new THREE.Points(geo, new THREE.PointsMaterial({
     color: tr.color, size: 4.5, sizeAttenuation: true, map: glowTexture('#ffffff'),
     transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  body.frustumCulled = false;
+  body.frustumCulled = false; line.renderOrder = body.renderOrder = 2;      // sau bóng hố đen: khúc bay khuất phía sau thì bị che
   S.trailGroup.add(body);
   const a = byId.get(fromId), b = byId.get(toId);
   const len = (a && b && a.x !== undefined && b.x !== undefined)
@@ -302,13 +328,18 @@ function writeCurve(s, a, b) {
   let nx = -dz, nz = dx, nl = Math.hypot(nx, nz);  // vuông góc hướng đi — cung tách khỏi link thẳng
   if (nl < 1e-4) { nx = 1; nz = 0; nl = 1; }
   const off = len * s.k1 / nl, lift = len * s.k2;
-  const cx = (a.x + b.x) / 2 + nx * off, cy = (a.y + b.y) / 2 + lift, cz = (a.z + b.z) / 2 + nz * off;
+  let cx = (a.x + b.x) / 2 + nx * off, cz = (a.z + b.z) / 2 + nz * off;
+  const cy = (a.y + b.y) / 2 + lift, safe = S.islands ? S.islands.core * 0.8 : 0;
+  // Đường bay đi ngang tâm bản đồ thì vòng qua hố đen: đẩy điểm gần tâm nhất của cung ra tới vành an toàn
+  const t = Math.min(0.85, Math.max(0.15, -(a.x * dx + a.z * dz) / (dx * dx + dz * dz || 1))), u = 1 - t;
+  const mx = u * u * a.x + 2 * u * t * cx + t * t * b.x, mz = u * u * a.z + 2 * u * t * cz + t * t * b.z, r = Math.hypot(mx, mz) || 1;
+  if (r < safe) { const k = (safe / r - 1) / (2 * u * t); cx += mx * k; cz += mz * k; }
   for (let i = 0; i < TRAIL_PTS; i++) {
-    const t = i / (TRAIL_PTS - 1), u = 1 - t;
+    const v = i / (TRAIL_PTS - 1), w = 1 - v;
     pos.setXYZ(i,
-      u * u * a.x + 2 * u * t * cx + t * t * b.x,
-      u * u * a.y + 2 * u * t * cy + t * t * b.y,
-      u * u * a.z + 2 * u * t * cz + t * t * b.z);
+      w * w * a.x + 2 * w * v * cx + v * v * b.x,
+      w * w * a.y + 2 * w * v * cy + v * v * b.y,
+      w * w * a.z + 2 * w * v * cz + v * v * b.z);
   }
   pos.needsUpdate = true;
 }

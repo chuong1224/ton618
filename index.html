@@ -45,7 +45,7 @@
 
 <div id="brand">
   <h1>T<i class="bh">O</i>N618</h1>
-  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button><span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.8.3</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
+  <div class="sub"><button id="vault-switch" type="button" data-i18n-title="vault.choose" data-i18n-aria="vault.choose" title="Chọn một vault root khác" aria-label="Chọn một vault root khác"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg><span id="vault-label">Knowledge Base</span><span aria-hidden="true">▾</span></button><span id="app-ver" role="button" tabindex="0" data-i18n-title="upd.ver.tip" title="Bấm để xem bản mới và bật/tắt kiểm tra cập nhật">v2.9.0</span><span id="update-badge" role="button" tabindex="0" data-i18n-title="upd.badge.tip" title="Có bản mới trên repo — bấm xem có gì thay đổi" hidden></span><button id="reload-b" type="button" data-i18n-title="reload.tip" data-i18n-aria="reload.aria" title="Nạp lại giao diện — lấy bản mã mới nhất" aria-label="Nạp lại giao diện">⟳</button><span id="lang-sw" role="group" data-i18n-aria="lang.switch" aria-label="Ngôn ngữ giao diện"></span></div>
 </div>
 
 <div id="sidebar">
@@ -70,7 +70,7 @@
   <button class="btn" id="ph-fit" data-i18n-title="layout.fit" title="Toàn cảnh — thu toàn bộ graph vào khung hình"><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
   <button class="btn" id="ph-bung" data-i18n-title="layout.bung" title="Bố cục Bung — lực đẩy mạnh, không gian mở rộng">Bung</button>
   <button class="btn" id="ph-calm" data-i18n-title="layout.calm" title="Bố cục Calm — lực đẩy nhẹ, không gian gọn">Calm</button>
-  <button class="btn on" id="ph-uni" data-i18n-title="layout.uni" title="Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note quây quanh mục lục của nó; rê chuột vào note để thấy đường nối sang đảo khác"><svg class="ic" aria-hidden="true"><use href="#i-planet"/></svg></button>
+  <button class="btn on" id="ph-uni" data-i18n-title="layout.uni" title="Bố cục Vũ Trụ — mỗi nhóm màu một đảo có tên, note bay quanh mục lục của nó, hố đen TON 618 ở tâm; rê chuột vào note để dừng lại và thấy đường nối sang đảo khác"><svg class="ic" aria-hidden="true"><use href="#i-planet"/></svg></button>
 </div>
 
 <div id="panel" class="hidden" role="region" aria-labelledby="panel-title">
@@ -141,9 +141,11 @@
     <div class="rows">
       <div class="row"><span data-i18n="fx.neon">Độ rực ánh sáng</span> <input type="range" id="sl-neon" min="0" max="100" value="32"></div>
       <div class="row"><span data-i18n="fx.rotate">Tự xoay không gian</span> <div class="sw on" id="sw-rotate"></div></div>
+      <div class="row"><span data-i18n="fx.orbit">Note bay quanh mục lục</span> <div class="sw on" id="sw-orbit"></div></div>
+      <div class="row"><span data-i18n="fx.hole">Hố đen TON 618</span> <div class="sw on" id="sw-hole"></div></div>
       <div class="row"><span data-i18n="fx.follow">Camera bám theo agent</span> <div class="sw on" id="sw-follow"></div></div>
       <div class="row"><span data-i18n="fx.labels">Nhãn tên note</span> <div class="sw on" id="sw-labels"></div></div>
-      <div class="row"><span data-i18n="fx.particles">Hạt chạy trên liên kết</span> <div class="sw on" id="sw-particles"></div></div>
+      <div class="row"><span data-i18n="fx.particles">Hạt chạy trên liên kết</span> <div class="sw" id="sw-particles"></div></div>
       <div class="row"><span data-i18n="fx.trails">Vệt đường đi agent</span> <div class="sw on" id="sw-trails"></div></div>
       <div class="row"><span data-i18n="fx.ambient">Sao băng nền (khi nhàn rỗi)</span> <div class="sw on" id="sw-ambient"></div></div>
     </div>

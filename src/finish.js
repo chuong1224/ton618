@@ -3,6 +3,7 @@
    gần đen không thành sọc. Quầng bloom cũng cộng vào ở đây thay vì để bloom tự cộng: bớt một lượt tô cả màn hình. */
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { dark } from './black-hole.js';
 
 export class FinishPass extends Pass {
   constructor(bloom) {
@@ -10,11 +11,13 @@ export class FinishPass extends Pass {
     bloom.blendMaterial.visible = false;       // bloom chỉ tính quầng, không tự cộng vào hình
     this.needsSwap = false;
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
-      depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uShift: { value: 0 }, tGlow: { value: bloom.renderTargetsHorizontal[0].texture } },
+      depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uShift: { value: 0 }, uDark: { value: dark }, tGlow: { value: bloom.renderTargetsHorizontal[0].texture } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D t; uniform sampler2D tGlow; uniform float uShift; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D t; uniform sampler2D tGlow; uniform float uShift; uniform vec4 uDark; varying vec2 vUv;
         void main() {
-          vec3 c = max(texture2D(t, vUv).rgb, 0.0) + texture2D(tGlow, vUv).rgb;
+          vec3 c = max(texture2D(t, vUv).rgb, 0.0);
+          float lit = uDark.z > 0.0 ? mix(0.12, 1.0, smoothstep(0.8, 1.04, length((vUv - uDark.xy) * vec2(uDark.w, 1.0)) / uDark.z)) : 1.0;
+          c += texture2D(tGlow, vUv).rgb * lit;       // bóng của hố đen phải đen: quầng sáng của đĩa không tràn vào trong
           c *= 1.0 - 0.55 * smoothstep(0.32, 0.95, length((vUv - 0.5) * vec2(1.05, 1.0)) * 1.15);
           float p = max(c.r, max(c.g, c.b));
           if (p > 0.75) { float s = 1.0 - 0.25 * exp(-(p - 0.75) / 0.25);

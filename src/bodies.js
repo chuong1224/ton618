@@ -1,5 +1,5 @@
 /* bodies.js — chất liệu của note. Mục lục là ngôi sao tự phát sáng; note là hành tinh được CHÍNH MỤC LỤC CỦA NÓ
-   chiếu, nên phía sáng của note luôn quay về mục lục: nhìn hướng sáng là biết note thuộc bông nào.
+   chiếu, nên phía sáng của note luôn quay về mục lục: nhìn hướng sáng là biết note thuộc hệ nào.
    Vẫn là MeshBasicMaterial nên .color và .opacity (lọc, heatmap, nháy khi agent ghé) chạy như cũ. */
 import * as THREE from 'three';
 import { S } from './state.js';

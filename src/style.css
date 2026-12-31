@@ -12,6 +12,7 @@
   --caps: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;      /* chỉ cho chữ HOA và số */
   /* Cảnh 3D. --wire, --wire-hover, --ink là bộ ba r,g,b để mã ghép thêm độ trong */
   --sky: #030202; --nebula-1: #4d1206; --nebula-2: #5a2c08; --nebula-3: #1c0f0c; --dust: #ffb066;
+  --disk-cold: #c22a06; --disk-warm: #ff8c2e; --disk-hot: #fff0da;      /* đĩa vật chất của hố đen: rìa ngoài → rìa trong */
   --wire: 255,190,140; --wire-hover: 255,233,204; --note-name: #dccab8; --ink: 5,4,4;
 }
 * { box-sizing: border-box; }
