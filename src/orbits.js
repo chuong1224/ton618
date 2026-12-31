@@ -79,7 +79,7 @@ export function updateOrbits(now) {
       }
     });
   }
-  follow();
+  follow(dt);
   paintDust(); paintFall(now);
 }
 
@@ -90,11 +90,12 @@ function reading(now) {                 // hệ của note đang xem; xem chính
   const n = rider && byId.get(rider), f = n && systemOf(n);
   return f && f.sun !== n && (now - rodeAt < LOOK_MS || $('reader').classList.contains('show')) ? f : null;
 }
-function follow() {
+/* Tính theo thời gian, không theo khung: máy vẽ chậm thì mỗi khung kéo nhiều hơn, camera không tụt lại (60 khung/giây: 16% mỗi khung). */
+function follow(dt) {
   const n = rider && byId.get(rider);
   if (!n || n.x === undefined) return;
-  const t = S.Graph.controls().target, p = S.Graph.camera().position;
-  for (const k of ['x', 'y', 'z']) { const d = (n[k] - t[k]) * 0.16; t[k] += d; p[k] += d; }
+  const t = S.Graph.controls().target, p = S.Graph.camera().position, part = 1 - Math.pow(0.84, dt * 60);
+  for (const k of ['x', 'y', 'z']) { const d = (n[k] - t[k]) * part; t[k] += d; p[k] += d; }
 }
 export function initOrbits() {
   const g = $('graph'), quiet = { passive: true };
