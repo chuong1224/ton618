@@ -1,29 +1,33 @@
 /* dust.js — 🪐: mỗi quỹ đạo là một vành bụi, như vành sao Thổ. Nhìn vành là biết note nào chung một hệ và bay theo đường nào,
    mà không có nét vẽ nào. Vành ngoài cùng dày và sáng hơn để làm ranh giới của hệ. Bụi bay cùng tốc độ với note và chừa một
    khe quanh từng note: note mới là chính, hạt không lấp lánh đè lên nó. Khe đó cũng có thật, vệ tinh của sao Thổ dọn ra.
-   Mọi hạt một lệnh vẽ. Hạt nào cũng đứng yên trong bộ nhớ card; mỗi khung chỉ gửi lại một bảng nhỏ, mỗi quỹ đạo ba ô. */
+   Mọi hạt một lệnh vẽ. Hạt nào cũng đứng yên trong bộ nhớ card; mỗi khung chỉ gửi lại một bảng nhỏ, mỗi quỹ đạo bốn ô. */
 import * as THREE from 'three';
 import { S } from './state.js';
 import { batch, SPLIT, CUT } from './link-batch.js';
-import { noteRadius } from './cluster-layout.js';
+import { noteRadius, BEND } from './cluster-layout.js';
+import { pull } from './pull.js';
 
 const TAU = 2 * Math.PI;
 const RIM = { dense: 10, wide: 2.6, light: 0.34 }, INNER = { dense: 5, wide: 1.8, light: 0.2 };   // số hạt mỗi đơn vị bán kính · nửa bề rộng vành · độ sáng
 const MOST = 40000;                     // vault rất lớn thì mọi vành thưa đi đều nhau để tổng số hạt không quá mức này
 const DRIFT = 0.06;                     // hạt nhanh hay chậm hơn note tới 6% nên vành không cứng như cái đĩa
 
-/* Bảng uRing, mỗi hàng một quỹ đạo: (tâm x, z, góc đã quay, góc trôi thêm) · (màu, độ sáng) · (góc giữa hai note, khe quanh note, bán kính, bán kính hệ) */
-const VERT = `
+/* Bảng uRing, mỗi hàng một quỹ đạo: (tâm x, z, góc đã quay, góc trôi thêm) · (màu, độ sáng) · (góc giữa hai note, khe quanh note, bán kính, bán kính hệ) ·
+   (lực hút: hướng hố đen, tide, egg, warp) */
+const VERT = BEND + `
   uniform sampler2D uRing; uniform vec2 uView;
   attribute float aRing; attribute vec4 aDust; attribute vec2 aLook;           // hạt: (góc, lệch bán kính, lệch độ cao, trôi -1/0/1) · (độ sáng, thứ tự nhường chỗ khi nhìn gần)
   varying vec3 vColor; varying float vA; varying vec2 vQ; varying float vZ;
   void main() {
     int row = int(aRing + 0.5);
-    vec4 at = texelFetch(uRing, ivec2(0, row), 0), tint = texelFetch(uRing, ivec2(1, row), 0), room = texelFetch(uRing, ivec2(2, row), 0);
+    vec4 at = texelFetch(uRing, ivec2(0, row), 0), tint = texelFetch(uRing, ivec2(1, row), 0), room = texelFetch(uRing, ivec2(2, row), 0), pull = texelFetch(uRing, ivec2(3, row), 0);
     float a = aDust.x + aDust.w * at.w, q = room.z + aDust.y;                   // góc tính từ note đầu tiên của quỹ đạo
     float near = abs(mod(a + room.x * 0.5, room.x) - room.x * 0.5) * room.z;     // cách note gần nhất bao xa, đo dọc quỹ đạo
     a += at.z;
-    vec4 v = viewMatrix * vec4(at.x + q * cos(a), aDust.z, at.y + q * sin(a), 1.0);
+    near *= (1.0 + pull.w * cos(a - pull.x + 0.6)) * (1.0 - pull.y);             // chỗ bay chậm thì bụi dồn lại, khe quanh note cũng hẹp đi: đo theo khoảng cách thật
+    vec2 on = bend(at.xy, a, q, pull, room.w);
+    vec4 v = viewMatrix * vec4(on.x, aDust.z, on.y, 1.0);
     float stand = length((viewMatrix * vec4(at.x, 0.0, at.y, 1.0)).xyz) / room.w;                 // camera cách hệ mấy lần bán kính của nó
     float keep = mix(0.6, 1.0, smoothstep(1.5, 5.0, stand));                    // lại gần để đọc thì bớt hạt, không thì rối
     float real = (0.5 + aLook.x) * projectionMatrix[1][1] * uView.y * 0.5 / -v.z, r = clamp(real, 0.7, uView.y * 0.0014);   // chặn trên: nhìn gần vẫn là bụi, không thành hột cườm
@@ -54,7 +58,7 @@ export function dustRefresh() {
   const total = grains.total = list.reduce((s, o) => s + many(o), 0);
   grains.reserve(total);
   if (table) table.dispose();
-  table = new THREE.DataTexture(new Float32Array(Math.max(1, list.length) * 12), 3, Math.max(1, list.length), THREE.RGBAFormat, THREE.FloatType);
+  table = new THREE.DataTexture(new Float32Array(Math.max(1, list.length) * 16), 4, Math.max(1, list.length), THREE.RGBAFormat, THREE.FloatType);
   const own = grains.attr('aRing'), dust = grains.attr('aDust'), look = grains.attr('aLook');
   let s = 5, i = 0; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647, bell = () => (rnd() + rnd() + rnd()) / 1.5 - 1;    // bell: dày ở giữa vành, thưa ra hai mép
   list.forEach((o, row) => {
@@ -63,16 +67,17 @@ export function dustRefresh() {
       own.setX(i, row); dust.setXYZW(i, rnd() * TAU, bell() * kind.wide, bell() * 0.7, Math.floor(rnd() * 3) - 1); look.setXY(i, kind.light * (0.35 + 0.65 * rnd()), rnd());
     }
     C.set(I.color).lerp(WHITE, 0.08);
-    table.image.data.set([f.x, f.z, 0, 0, C.r, C.g, C.b, 0, step, gap, ring.q, f.r], row * 12);
+    table.image.data.set([f.x, f.z, 0, 0, C.r, C.g, C.b, 0, step, gap, ring.q, f.r, f.pull.h, 0, 0, 0], row * 16);
   });
   own.needsUpdate = dust.needsUpdate = look.needsUpdate = true;
 }
 export function paintDust() {           // f.lit do islands.js đặt: hệ bị lọc thì vành mờ hoặc mất theo; f.near do orbits.js đặt
   const calm = S.heatMode ? 0.35 : 1, d = table.image.data;       // đang tô sáng theo tần suất thì nhường màu cho note
   grains.list.forEach(({ f, ring }, row) => {
-    const turn = ring.speed * f.clock.t;
-    d[row * 12 + 2] = lap(ring.phase + turn); d[row * 12 + 3] = lap(turn * DRIFT);
-    d[row * 12 + 7] = calm * (f.lit === undefined ? 1 : f.lit) * (1 + 0.35 * f.near);
+    const turn = ring.speed * f.clock.t, i = row * 16;
+    d[i + 2] = lap(ring.phase + turn); d[i + 3] = lap(turn * DRIFT);
+    d[i + 13] = f.pull.tide * pull.force; d[i + 14] = f.pull.egg * pull.force; d[i + 15] = ring.warp * pull.force;
+    d[i + 7] = calm * (f.lit === undefined ? 1 : f.lit) * (1 + 0.35 * f.near);
   });
   table.needsUpdate = true;
   grains.show(grains.total);

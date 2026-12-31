@@ -2,8 +2,8 @@
 """Test xep dao theo nhom mau (W09) va he hanh tinh quanh ho den (W736) — chay CHINH src/cluster-layout.js bang Node.
 Bao ve: nhin tu tren xuong 40 do (goc loc thu muc va bay toi note), xoay goc nao note khac mau cung khong lan vao nhau; note ve
 dung dao mau va dung muc luc cua no; note bay bao lau cung khong cham nhau, vong ngoai
-khong i ach hon vong trong; ho den va vung be cong cua no
-khong phu len note nao; cung du lieu thi luon cung mot ban do; camera thu du moi note ca o goc 40 do lan goc
+khong i ach hon vong trong; luc hut cua ho den keo nhon quy dao ma note va he van khong cham nhau, tat thi quy dao tron lai; ho den va vung be cong cua no
+khong phu len note nao khi quy dao tron; cung du lieu thi luon cung mot ban do; camera thu du moi note ca o goc 40 do lan goc
 thap luc mo app;
 nhan ten note khong de nhau va khong nhan nao bi an oan; ten dao khong de nhau.
 Do TREN MAN HINH chu khong do trong khong gian: ban cu dat 92% trong khong gian ma mat van thay lan."""
@@ -23,7 +23,7 @@ def check(name, cond, info=""):
         fails.append(name)
 
 JS = r"""
-import { buildIslands, fitView, pickLabels, stackTitles, noteRadius, ROOM, LENS } from %s;
+import { buildIslands, fitView, pickLabels, stackTitles, noteRadius, bend, unbend, stretch, rimOf, ROOM, LENS } from %s;
 let seed = 7;
 const rnd = n => (seed = (seed * 48271) %% 2147483647) %% n;
 const HUB = 'Index / MOC', nodes = [], links = [];
@@ -74,7 +74,7 @@ const pure = (list, label) => Math.min(...turns.map(az => {
 const flower = n => M.flowerOf.get(n);
 let wide = 0, high = 0, low = 0;
 for (const az of turns) for (const p of pts) { const q = shoot(p, az); wide = Math.max(wide, Math.abs(q.x) / lens.aspect); high = Math.max(high, q.y); low = Math.max(low, -q.y); }
-/* Cho note dung sau `t` giay bay (orbits.js xoay tung quy dao theo toc do cua no) */
+/* Cho note dung sau `t` giay bay khi tat luc hut: quy dao tron deu */
 const later = t => M.flowers.flatMap(f => f.rings.flatMap(r => r.notes.map((n, i) => {
   const a = r.phase + r.speed * t + i * 2 * Math.PI / r.notes.length;
   return { n, x: f.x + r.q * Math.cos(a), y: M.targets.get(n).y, z: f.z + r.q * Math.sin(a) };
@@ -90,6 +90,30 @@ const gap = Math.min(...M.flowers.flatMap((f, i) => {
       2 * r.q * Math.sin(Math.PI / r.notes.length) - noteRadius(n) - noteRadius(r.notes[(k + 1) %% r.notes.length]))),
     ...M.flowers.slice(i + 1).map(g => Math.hypot(f.x - g.x, f.z - g.z) - rim(f) - rim(g))];
 }));
+/* Luc hut: do theo hinh hoc tren ca quy dao nhu tren, vi cho hep nhat co khi vai phut moi gap mot lan. Vault mau o tren thua
+   qua, khong cham toi cac cai chan trong pullOf(), nen do them vai vault ngau nhien: he rat to dung sat he rat nho, vai note rat
+   to. Hat giong chon tu 260 vault sao cho bo bat ky cai chan nao cung co vault do. */
+const LAP = Array.from({ length: 240 }, (_, k) => k * Math.PI / 120), apart = (P, Q) => { let m = 1e9; for (const [a, b] of P) for (const [c, d] of Q) { const s = (a - c) ** 2 + (b - d) ** 2; if (s < m) m = s; } return Math.sqrt(m); };
+const tightest = (f, force) => {                               // khe hep nhat giua hai note cung he, o moi thoi diem
+  const lanes = [{ at: [[f.x, f.z]], big: noteRadius(f.sun) }, ...f.rings.map(r => ({ at: LAP.map(a => bend(f, r, a, force)), big: big(r.notes) }))];
+  return Math.min(...lanes.slice(1).map((q, k) => apart(lanes[k].at, q.at) - lanes[k].big - q.big),
+    ...f.rings.filter(r => r.notes.length > 1).flatMap(r => { const step = 2 * Math.PI / r.notes.length, near = Math.min(...LAP.map(a => { const [x, z] = bend(f, r, a, force), [u, v] = bend(f, r, a + step, force); return Math.hypot(x - u, z - v); }));
+      return r.notes.map((n, k) => near - noteRadius(n) - noteRadius(r.notes[(k + 1) %% r.notes.length])); }));
+};
+const city = from => { seed = from; const ns = [], ls = [], put = (id, folder, group) => { const n = { id, kind: 'note', folder, group, hub: group === HUB, degree: 0, color: '#' + group }; ns.push(n); return n; };
+  const tie = (p, q) => { ls.push({ source: p.id, target: q.id }); p.degree++; q.degree++; }, top = put('Index.md', '/', HUB);
+  for (let g = 2 + rnd(5); g--;) for (let s = 2 + rnd(12); s--;) { const folder = `G${g}/S${s}`, hub = put(folder + '/Index.md', folder, HUB); tie(top, hub);
+    for (let i = rnd(4) ? 1 + rnd(9) : 25 + rnd(90); i--;) { const n = put(`${folder}/n${i}/n${i}.md`, `${folder}/n${i}`, 'G' + g); tie(hub, n); if (!rnd(7)) n.degree += 200 + rnd(700); } }
+  return buildIslands({ nodes: ns, links: ls }, true); };
+const now = seed, towns = [M, ...[68, 215, 131, 53, 23, 5].map(k => city(k * 7919))], pulled = [], cross = [], deep = [], lean = [];
+seed = now;                                                        // cac phep do sau van dung day so cu
+for (const T of towns) for (const f of T.flowers.filter(f => f.rings.length)) {
+  const at = LAP.map(a => stretch(f, rimOf(f) * Math.cos(a), rimOf(f) * Math.sin(a))), out = ([x, z]) => Math.hypot(x - f.x, z - f.z);
+  pulled.push(tightest(f, 1) - Math.min(2, tightest(f, 0)));       // note da qua to so voi cho cua no thi luc hut khong duoc lam te hon
+  deep.push(Math.min(...at.map(([x, z]) => Math.hypot(x, z))) / T.core); lean.push(out(at[0]) / out(at[120]));
+  for (const g of T.flowers) if (g !== f && Math.hypot(g.x - f.x, g.z - f.z) < 3 * (f.r + g.r)) cross.push(Math.min(...at.map(([x, z]) => unbend(g, x, z))) - rimOf(g));
+}
+const round = Math.max(...M.flowers.flatMap(f => f.rings.flatMap(r => LAP.map(a => { const [x, z] = bend(f, r, a, 0); return Math.hypot(x - f.x - r.q * Math.cos(a), z - f.z - r.q * Math.sin(a)); }))));
 const hole = shoot({ x: 0, y: 0, z: 0 }, 0), reach = LENS * M.core / ROOM * hole.scale;
 const veil = Math.min(...times.map(ps => Math.min(...turns.map(az => Math.min(...ps.map(p => {
   const s = shoot(p, az); return (Math.hypot(s.x - hole.x, s.y - hole.y) - noteRadius(p.n) * s.scale) / reach; }))))));
@@ -119,6 +143,7 @@ console.log(JSON.stringify({
   tag: M.islands.filter(I => I.nodes.includes(tag)).map(I => I.group),
   same: where(M) === where(buildIslands({ nodes: mixed(nodes), links: mixed(links) }, true)),
   slow: Math.min(...M.flowers.flatMap(f => f.rings.slice(1).map(r => r.speed * r.q / (f.rings[0].speed * f.rings[0].q)))),
+  pulled: Math.min(...pulled), cross: Math.min(...cross), deep: Math.min(...deep), lean: lean.sort((x, y) => x - y)[lean.length >> 1], round,
   gap, veil, count: times[0].length, notes: nodes.filter(n => n.kind === 'note').length,
   frame: [wide / lens.side, high / lens.up, low / lens.down], spare,
   bald: B.islands[0].flowers.map(f => f.leaves.length).sort((x, y) => y - x),
@@ -148,8 +173,11 @@ if node:
           o.get("spot") == [] and o.get("empty") == "C" and o.get("alone") == "D" and o.get("tag") == ["B"], o)
     check("CL doi thu tu quet thi ban do khong doi", o.get("same") is True)
     check("CL note bay ca ngay cung khong cham note nao", o.get("gap", 0) >= 2 and o.get("count") == o.get("notes"), [o.get("gap"), o.get("count"), o.get("notes")])
+    check("CL luc hut keo quy dao nhon ve phia ho den ma khong note nao cham note nao", o.get("lean", 0) > 1.15 and o.get("pulled", -9) > -0.1, [o.get("lean"), o.get("pulled")])
+    check("CL quy dao bi keo nhon khong cham he ben canh, mui nhon dung ngoai dia cua ho den", o.get("cross", -1) >= 2 and o.get("deep", 0) >= 0.699, [o.get("cross"), o.get("deep")])
+    check("CL tat luc hut thi moi quy dao tron deu nhu cu", o.get("round", 9) < 1e-6, o.get("round"))
     check("CL vong ngoai cua he nhieu lop luot nhanh khong kem vong trong", o.get("slow", 0) >= 1, o.get("slow"))
-    check("CL nhin tu tren xuong 40 do thi ho den va vung be cong khong phu len note nao", o.get("veil", 0) >= 1, o.get("veil"))
+    check("CL nhin tu tren xuong 40 do, quy dao tron, thi ho den va vung be cong khong phu len note nao", o.get("veil", 0) >= 1, o.get("veil"))
     fr = o.get("frame") or [9]
     check("CL camera thu du moi note o moi goc xoay ma van vua khit", 0.97 <= max(fr) <= 1.0001, fr)
     lw = o.get("low") or [9]

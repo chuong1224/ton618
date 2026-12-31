@@ -211,16 +211,85 @@ function system(f) {
     const r = big(notes);
     q = Math.max(q + LANE, FIRST, q + prev + r + 8, notes.reduce((s, n) => s + wide(n), 0) / (2 * Math.PI));
     prev = r;
-    f.rings.push({ q, notes, phase: i * GOLDEN + q, speed: 2 * Math.PI / YEAR * (FIRST / q) ** SLOW });
+    f.rings.push({ q, notes, big: r, phase: i * GOLDEN + q, speed: 2 * Math.PI / YEAR * (FIRST / q) ** SLOW, warp: 0 });
   }
   f.edge = f.rings.length ? f.rings[f.rings.length - 1].q : STEP * 0.6;
   f.r = Math.ceil((f.edge + Math.max(STEP * 0.45, prev + 2)) / 6) * 6;            // hình tròn của hệ phải chứa trọn note ngoài cùng, kể cả note to
 }
 const angleOf = (ring, i) => ring.phase + i * 2 * Math.PI / ring.notes.length;
 
+/* ---------- lực hút của hố đen ----------
+   Quỹ đạo của mỗi hệ bị kéo nhọn về phía hố đen, càng gần càng mạnh. Note lao nhanh lúc rơi về phía đó, chậm lại lúc vùng ra.
+   pull của một hệ = { h: hướng hố đen, tide: kéo dãn cả vành, egg: mũi nhọn }, và mỗi quỹ đạo có warp: nhanh chậm tới đâu.
+   Trong hệ toạ độ của mục lục, u chỉ về hố đen, v vuông góc với nó:
+     u → u·(1 + 2·tide) + egg·u²/r khi u > 0, v → v·(1 − tide).
+   Hai chỗ khác nhau không bao giờ sát lại quá (1 − tide) lần khoảng cách cũ, nên chặn được chuyện note chạm nhau bằng tính
+   toán chứ không phải thử: xem pullOf(). `force` 0..1 là công tắc trong Cài đặt; 0 thì quỹ đạo tròn đều. */
+const TIDE = 0.13, EGG = 0.5, WARP = 0.45;    // mức kéo của hệ sát hố đen
+const SNUG = 2, APART = 8;                    // khe ít nhất giữa hai note cùng hệ, và giữa vành của hai hệ
+const DEEP = 0.7;                             // mũi nhọn dừng ở 0,7 bán kính khoảng trống: vừa ra ngoài đĩa của hố đen
+const nearness = (R, core) => Math.min(1, (core * 1.45 / R) ** 1.3);
+/* Điểm (u, v) trong hệ f, trước khi bị kéo → chỗ thật trên bản đồ. */
+export function stretch(f, u, v, force = 1) {
+  const p = f.pull, tide = p.tide * force, U = u * (1 + 2 * tide) + p.egg * force * Math.max(u, 0) ** 2 / f.r, V = v * (1 - tide), c = Math.cos(p.h), s = Math.sin(p.h);
+  return [f.x + U * c - V * s, f.z + U * s + V * c];
+}
+/* Chỗ của một vật trên quỹ đạo `ring`, ở góc M nếu nó bay đều. */
+export function bend(f, ring, M, force = 1) {
+  const a = M + ring.warp * force * Math.sin(M - f.pull.h + 0.6) - f.pull.h;
+  return stretch(f, ring.q * Math.cos(a), ring.q * Math.sin(a), force);
+}
+/* bend() cho card đồ hoạ, sửa một bên thì sửa cả hai. p = (hướng, tide, egg, warp) đã nhân force, r = bán kính hệ. */
+export const BEND = `
+  vec2 bend(vec2 sun, float M, float q, vec4 p, float r) {
+    float a = M + p.w * sin(M - p.x + 0.6) - p.x, u = q * cos(a), v = q * sin(a) * (1.0 - p.y);
+    u = u * (1.0 + 2.0 * p.y) + p.z * max(u, 0.0) * max(u, 0.0) / r;
+    return sun + vec2(u * cos(p.x) - v * sin(p.x), u * sin(p.x) + v * cos(p.x));
+  }`;
+/* Ngược với stretch(): điểm (x, z) trên bản đồ vốn cách mục lục của hệ f bao xa. Nhỏ hơn bán kính vành là nằm trong hệ. */
+export function unbend(f, x, z) {
+  const { h, tide, egg } = f.pull, dx = x - f.x, dz = z - f.z, c = Math.cos(h), s = Math.sin(h);
+  const U = dx * c + dz * s, a = 1 + 2 * tide, e = egg / f.r;
+  return len(U > 0 && e > 0 ? (Math.sqrt(a * a + 4 * e * U) - a) / (2 * e) : U / a, (dz * c - dx * s) / (1 - tide));
+}
+export const rimOf = f => f.rings.reduce((m, r) => Math.max(m, r.q + r.big), noteRadius(f.sun));      // mép ngoài cùng của note xa nhất
+const LOOP = Array.from({ length: 32 }, (_, k) => [Math.cos(k * Math.PI / 16), Math.sin(k * Math.PI / 16)]);
+export const outline = (f, q = rimOf(f), force = 1) => LOOP.map(([c, s]) => stretch(f, q * c, q * s, force));
+/* Mức kéo của mọi hệ. Trong một hệ: tide và warp bị chặn sao cho note cùng quỹ đạo và note ở hai quỹ đạo kề nhau vẫn hở SNUG.
+   Giữa các hệ: xét từ hệ gần hố đen ra xa, hạ dần mức kéo cho tới khi vành không chạm vành nào đã xét, không chạm hình tròn của
+   hệ chưa xét, và mũi nhọn không vào quá DEEP. */
+function pullOf(flowers, core) {
+  for (const f of flowers) { f.pull = { h: 0, tide: 0, egg: 0 }; for (const r of f.rings) r.warp = 0; }
+  if (!core) return;
+  const laid = new Map(), away = f => len(f.x, f.z) - f.r;       // hệ đã xét → vành của nó
+  for (const f of [...flowers].sort((a, b) => away(a) - away(b) || (a.key < b.key ? -1 : 1))) {
+    const near = nearness(len(f.x, f.z), core), rim = rimOf(f), h = Math.atan2(-f.z, -f.x);
+    const tight = f.rings.map(({ notes: ns }) => ns.length < 2 ? 0 : SNUG + Math.max(...ns.map((n, i) => noteRadius(n) + noteRadius(ns[(i + 1) % ns.length]))));
+    let tide = TIDE * near, prev = { q: 0, big: noteRadius(f.sun) };
+    f.rings.forEach((r, i) => {
+      tide = Math.min(tide, 1 - (prev.big + r.big + SNUG) / (r.q - prev.q)); prev = r;
+      if (tight[i]) tide = Math.min(tide, 1 - tight[i] / (2 * r.q * Math.sin(Math.PI / r.notes.length)));
+    });
+    tide = Math.max(0, tide);
+    f.rings.forEach((r, i) => {        // bay chậm thì note cùng quỹ đạo dồn lại: dây cung ngắn nhất là 2·q·sin((1 − warp)·bước/2)
+      const most = tight[i] ? 1 - Math.asin(Math.min(1, tight[i] / (2 * r.q * (1 - tide)))) * r.notes.length / Math.PI : 1;
+      r.warp = Math.max(0, Math.min(WARP * near, most));
+    });
+    const close = flowers.filter(g => g !== f && len(g.x - f.x, g.z - f.z) < 2 * (f.r + g.r)).map(g => ({ g, rim: rimOf(g), loop: laid.get(g) }));
+    let own;
+    for (let k = 10; k >= 0; k--) {
+      f.pull = { h, tide: tide * k / 10, egg: EGG * near * k / 10 }; own = outline(f, rim);
+      if (own.every(([x, z]) => len(x, z) >= DEEP * core && close.every(o => o.loop ? unbend(o.g, x, z) >= o.rim + APART : len(x - o.g.x, z - o.g.z) >= o.g.r))
+        && close.every(o => !o.loop || o.loop.every(([x, z]) => unbend(f, x, z) >= rim + APART))) break;
+    }
+    laid.set(f, own);
+  }
+}
+
 /* Khoảng trống ở tâm lớn theo bản đồ: vault ít note thì hố đen cũng nhỏ lại, lúc nào cũng chiếm cùng một phần màn hình.
    Tính bằng bán kính hố đen: khoảng trống rộng ROOM, và hình phía sau bị bẻ cong tới LENS. LENS phải nhỏ hơn chỗ note gần
-   nhất TRÊN MÀN HÌNH ở góc nhìn mặc định, không thì note hiện một nơi mà bấm trúng một nẻo. */
+   nhất TRÊN MÀN HÌNH ở góc 40°, không thì note hiện một nơi mà bấm trúng một nẻo. Đó là tính cho quỹ đạo tròn: lực hút bật thì
+   mũi nhọn lấn vào rìa LENS, note đi qua đó lệch vài điểm ảnh nhưng không bị che. */
 export const ROOM = 14.5, LENS = 7.4;
 const heart = islands => Math.round(0.53 * Math.sqrt(islands.reduce((s, I) => s + I.flowers.reduce((t, f) => t + (f.r + GAP_ISLAND / 2) ** 2, 0), 0)) / 20) * 20;
 
@@ -246,13 +315,14 @@ export function buildIslands(data, hole = false) {
   const count = tally(links), weight = (a, b) => Math.round(Math.log2(1 + (count.get(pair(a, b)) || 0)));
   const core = hole ? heart(islands) : 0;
   settle(islands, weight, core);
+  pullOf(islands.flatMap(I => I.flowers), core);
 
   for (const I of islands) {
     I.nodes = [];
     for (const f of I.flowers) {
       targets.set(f.sun, { x: f.x, y: 0, z: f.z });
       for (const ring of f.rings) {
-        ring.notes.forEach((n, i) => { const a = angleOf(ring, i); targets.set(n, { x: f.x + ring.q * Math.cos(a), y: 0, z: f.z + ring.q * Math.sin(a) }); });
+        ring.notes.forEach((n, i) => { const [x, z] = bend(f, ring, angleOf(ring, i)); targets.set(n, { x, y: 0, z }); });
       }
       I.nodes.push(...(f.hub ? [f.hub] : []), ...f.leaves);
     }
@@ -279,23 +349,23 @@ export function buildIslands(data, hole = false) {
 export function fitView(points, { tilt, fov, aspect, side, up, down }) {
   const a = tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), f = 1 / Math.tan(fov * Math.PI / 360);
   // Chỉ note ngoài rìa mới quyết định: đi từ xa vào gần, note nào không cao hơn cũng không thấp hơn mọi note xa hơn nó thì bỏ
-  const rim = []; let hi = -Infinity, lo = Infinity, best = null;
+  const rim = [], wide = Math.hypot(c, f / (aspect * side)); let hi = -Infinity, lo = Infinity, best = null;
   for (const p of points.map(p => ({ q: Math.hypot(p.x, p.z), y: p.y })).sort((p, q) => q.q - p.q))
     if (p.y > hi || p.y < lo) { rim.push(p); hi = Math.max(hi, p.y); lo = Math.min(lo, p.y); }
   for (let k = -30; k <= 30; k++) {
     const lift = k / 60;
     let dist = 1;
-    for (const p of rim) for (let i = 0; i < 24; i++) {
-      const x = p.q * Math.sin(i * Math.PI / 12), d = p.q * Math.cos(i * Math.PI / 12);
+    // Góc xoay xấu nhất tính thẳng ra được: hai bên là chỗ q·√(c² + K²), trên và dưới là lúc điểm đứng ngay trước hay ngay sau tâm
+    for (const p of rim) for (const d of [p.q, -p.q]) {
       const v = p.y * c - d * s, near = d * c + p.y * s;           // v = cao/thấp trên màn hình, near = gần camera hơn bao nhiêu
-      dist = Math.max(dist, near + Math.abs(x) * f / (aspect * side), near + f * (v > 0 ? v / (up - lift) : -v / (down + lift)));
+      dist = Math.max(dist, p.y * s + p.q * wide, near + f * (v > 0 ? v / (up - lift) : -v / (down + lift)));
     }
     if (!best || dist < best.dist) best = { dist, lift };
   }
   // Khung cao hơn bản đồ thì nhiều mức dời cho cùng khoảng cách: chọn mức chia đều chỗ thừa trên và dưới
   let top = -Infinity, low = Infinity;
-  for (const p of rim) for (let i = 0; i < 24; i++) {
-    const d = p.q * Math.cos(i * Math.PI / 12), y = f * (p.y * c - d * s) / (best.dist - d * c - p.y * s);
+  for (const p of rim) for (const d of [p.q, -p.q]) {
+    const y = f * (p.y * c - d * s) / (best.dist - d * c - p.y * s);
     top = Math.max(top, y); low = Math.min(low, y);
   }
   return { dist: best.dist, lift: (up - down - top - low) / 2 };

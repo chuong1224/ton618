@@ -14,7 +14,8 @@ const view = { value: new THREE.Vector2(1, 1) };
 export const reveal = { value: 1 };             // 0..1, màn mở đầu cho đường nối và hạt sáng dần theo note
 /* Đường nối đi ngang tâm bản đồ thì lượn quanh hố đen, không cắt qua mặt nó: đi thẳng tới chỗ chạm vòng tránh, theo cung tròn,
    rồi thẳng tới đích. Đó là đường ngắn nhất vòng qua một hình tròn nên không có góc gãy. Mỗi đường một vòng tránh riêng:
-   chung một vòng thì cả trăm đường dồn lại thành một đường tròn quanh hố đen. */
+   chung một vòng thì cả trăm đường dồn lại thành một đường tròn quanh hố đen. Note ở mũi nhọn (lực hút) vào gần hơn vòng tránh
+   thì vòng co theo note, không thì đường nối lúc vòng lúc cắt thẳng qua mặt hố đen. */
 const hole = { value: new THREE.Vector4(0, 0, 0, 0) };           // (tâm x, y, z, bán kính vòng tránh); 0 = không có hố đen
 const midway = { value: -1e9 }, fars = [];                              // chiều sâu của hố đen tính từ camera; các lượt vẽ phần sau nó
 export function splitAt(z, round) {      // gọi mỗi khung; z = null là không có hố đen
@@ -25,8 +26,8 @@ const BENT = `
   uniform vec4 uHole;
   vec3 onLink(vec3 from, vec3 to, float k) {
     vec2 A = from.xz - uHole.xz, B = to.xz - uHole.xz;
-    float a = length(A), b = length(B), R = uHole.w * (1.0 + 0.42 * fract(float(gl_InstanceID) * 0.618034));
-    if (uHole.w <= 0.0 || a <= R || b <= R) return mix(from, to, k);
+    float a = length(A), b = length(B), R = min(uHole.w * (1.0 + 0.42 * fract(float(gl_InstanceID) * 0.618034)), 0.97 * min(a, b));
+    if (uHole.w <= 0.0 || R <= 0.0) return mix(from, to, k);
     float turn = atan(A.x * B.y - A.y * B.x, dot(A, B)), D = abs(turn), p = acos(R / a), q = acos(R / b);     // góc nhìn từ tâm: cả đường, đoạn thẳng đầu, đoạn thẳng cuối
     if (D <= p + q) return mix(from, to, k);                                                                 // đi thẳng cũng không chạm vòng tránh
     float n = float(SEGS), i = k * n, arc = D - p - q;                       // hai đoạn thẳng mỗi đoạn một khúc, còn lại dành hết cho cung

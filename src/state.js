@@ -32,6 +32,7 @@ export const S = {
   trailGroup: null,            // lớp vệt đường đi agent (v1.7)
   trailsOn: true,
   holeOn: true,                // 🪐: hố đen TON 618 ở tâm
+  pullOn: true,                // 🪐: hố đen kéo nhọn quỹ đạo và hút bụi vào
   orbitOn: true,               // 🪐: note bay quanh mục lục của nó
   ambientOn: true,             // Ư6.2: sao băng nền khi nhàn rỗi
   heatMode: false,             // heatmap tần suất đang bật

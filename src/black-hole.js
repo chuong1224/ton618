@@ -108,7 +108,7 @@ void main() { vQ = position.xy; vP = uCenter + vec3(position.xy * uSize, 0.0); g
 export const radius = () => (S.islands ? S.islands.core / ROOM : 0);
 export const glow = { power: 1 };                 // 0..1: màn mở đầu cho đĩa bùng sáng dần
 export const dark = new THREE.Vector4();          // bóng đen trên màn hình cho finish.js: (tâm x, y, bán kính theo chiều cao, tỉ lệ khung); z = 0 là không có
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let hole = null, block = null;
 const U = {
   uEye: { value: new THREE.Vector3() }, uToHole: { value: new THREE.Matrix3() }, uCenter: { value: new THREE.Vector3() }, uRs: { value: 1 },
@@ -199,21 +199,28 @@ export function onHole(x, y) {                    // điểm (px) trên màn hì
 const FLOWS = 8, DROPS = 56, FALL = 2.6;          // số dòng, số hạt mỗi dòng, giây từ note tới hố đen
 const F = { uFrom: { value: Array.from({ length: FLOWS }, () => new THREE.Vector4(0, 0, 0, -99)) }, uTint: { value: Array.from({ length: FLOWS }, () => new THREE.Vector3()) },
   uAxis: { value: new THREE.Vector4() }, uNow: { value: 0 }, uRim: { value: 1 }, uTall: { value: 1 } };
+/* Đĩa của hố đen nghiêng so với mặt bản đồ, nên vật rơi vào phải chuyển dần từ mặt bản đồ (share = 0) sang mặt đĩa (1). Dòng bụi
+   ở pull.js cũng dùng. uAxis = (trục, góc nghiêng), uRim = bán kính hố đen; cả hai đặt lại mỗi khung. */
+export const disc = { uAxis: F.uAxis, uRim: F.uRim };
+export const ONTO = `
+  uniform vec4 uAxis;
+  vec3 onto(vec3 p, float share) {
+    float w = -uAxis.w * share, c = cos(w);
+    return p * c + cross(uAxis.xyz, p) * sin(w) + uAxis.xyz * dot(uAxis.xyz, p) * (1.0 - c);
+  }`;
 let flow = null, slot = 0, flare = 0, lastAt = 0;
 function buildFlow() {
   const at = [];
   for (let i = 0; i < FLOWS; i++) for (let k = 0; k < DROPS; k++) at.push(i, k / DROPS, Math.random());     // (dòng, chỗ trong dòng, ngẫu nhiên)
   flow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.ShaderMaterial({
     uniforms: F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform vec4 uFrom[${FLOWS}]; uniform vec3 uTint[${FLOWS}]; uniform vec4 uAxis; uniform float uNow; uniform float uRim; uniform float uTall; varying vec4 vC;
+    vertexShader: ONTO + `uniform vec4 uFrom[${FLOWS}]; uniform vec3 uTint[${FLOWS}]; uniform float uNow; uniform float uRim; uniform float uTall; varying vec4 vC;
       void main() {
         vec4 s = uFrom[int(position.x)]; float k = (uNow - s.w) / ${FALL.toFixed(1)} * 1.3 - position.y * 0.3;
         if (k <= 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
         float r0 = length(s.xz), r = mix(r0, uRim * 2.6, pow(k, 1.6)) + (position.z - 0.5) * uRim * 0.7 * (1.0 - k);
         float a = atan(s.z, s.x) + 1.35 * log(r0 / r);                                  // càng vào gần càng quay nhanh, như nước xoáy
-        vec3 p = vec3(cos(a) * r, s.y * (1.0 - k), sin(a) * r);
-        float w = -uAxis.w * smoothstep(uRim * 13.0, uRim * 5.0, r), c = cos(w);        // vào tới đĩa thì nằm trên mặt đĩa
-        p = p * c + cross(uAxis.xyz, p) * sin(w) + uAxis.xyz * dot(uAxis.xyz, p) * (1.0 - c);
+        vec3 p = onto(vec3(cos(a) * r, s.y * (1.0 - k), sin(a) * r), smoothstep(uRim * 13.0, uRim * 5.0, r));
         vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v;
         gl_PointSize = clamp((4.5 + 4.0 * position.z) * projectionMatrix[1][1] * uTall * 0.5 / -v.z, 4.0, 22.0) * (1.0 - 0.45 * position.y);
         vC = vec4(mix(uTint[int(position.x)], vec3(1.0, 0.86, 0.66), k * 0.7) * 1.7, smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.86, k) * (1.0 - 0.8 * position.y));

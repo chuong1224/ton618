@@ -88,7 +88,7 @@ export function restoreFolderFromStorage() {
 
 /* Công tắc đổi hẳn bộ mặt bản đồ thì nhớ qua phiên, chỉ lưu khi khác mặc định (khai ở state.js). Máy đặt "giảm chuyển
    động" thì note đứng yên, nhưng không ghi vào bộ nhớ: bỏ cài đặt đó là note bay lại. */
-const SWITCHES = { 'sw-orbit': 'orbitOn', 'sw-hole': 'holeOn', 'sw-particles': 'particlesOn' };
+const SWITCHES = { 'sw-orbit': 'orbitOn', 'sw-hole': 'holeOn', 'sw-pull': 'pullOn', 'sw-particles': 'particlesOn' };
 const usual = { ...S };
 const switchKey = id => `kbgraph3d.${id}.v1`;
 function keepSwitch(id, on) {
@@ -364,6 +364,7 @@ export function buildUI() {
   sw('sw-hole', on => { keepSwitch('sw-hole', on); if (S.islands) { physics(S.mode); fitAll(1200); } });
   sw('sw-follow', () => {});
   sw('sw-labels', on => { S.labelsOn = on; S.data.nodes.forEach(applyNodeState); });
+  sw('sw-pull', on => keepSwitch('sw-pull', on));
   sw('sw-particles', on => { keepSwitch('sw-particles', on); refreshLinkStyles(); });
   sw('sw-trails', on => { S.trailsOn = on; if (S.trailGroup) S.trailGroup.visible = on; });
   sw('sw-ambient', on => { S.ambientOn = on; });

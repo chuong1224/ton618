@@ -7,7 +7,7 @@ import { hue } from './look.js';
 import { reveal } from './link-batch.js';
 import { nodeActive, nodeShown } from './graph.js';
 import { introWaiting } from './effects.js';
-import { buildIslands, enclose, fitView, pickLabels, stackTitles } from './cluster-layout.js';
+import { buildIslands, enclose, fitView, outline, pickLabels, stackTitles } from './cluster-layout.js';
 import { orbitsRefresh, orbitsOff } from './orbits.js';
 import { behindHole, radius as holeRadius } from './black-hole.js';
 
@@ -180,7 +180,11 @@ function labelRoom(px, eye) {
 const stand = (c, d, up, az) => ({ x: c.x + d * Math.cos(up) * Math.sin(az), y: d * Math.sin(up), z: c.z + d * Math.cos(up) * Math.cos(az) });
 const heading = () => { const p = S.Graph.camera().position, t = S.Graph.controls().target; return Math.atan2(p.x - t.x, p.z - t.z); };
 function whole() {                      // chỗ đứng thu mọi note đang hiện vào khung, đúng ở mọi góc xoay
-  const at = S.data.nodes.filter(n => n.kind === 'note' && nodeShown(n)).map(n => S.islands.targets.get(n));
+  // Lấy cả quỹ đạo ngoài cùng còn note đang hiện, không lấy chỗ của note lúc này: note bay tới đâu cũng không ra khỏi khung
+  const at = S.islands.flowers.flatMap(f => {
+    const ring = f.rings.filter(r => r.notes.some(nodeShown)).pop();
+    return ring || nodeShown(f.sun) ? outline(f, ring ? ring.q : 0, S.pullOn ? 1 : 0).map(([x, z]) => ({ x, y: 0, z })) : [];
+  });
   if (!at.length) return null;
   // Xem cả bản đồ thì tâm xoay là hố đen; đang lọc một thư mục thì là giữa phần còn hiện
   const c = S.islands.core && !S.folderIds ? { x: 0, z: 0 } : enclose(at), cam = S.Graph.camera(), up = S.folderIds ? TILT : WIDE;
